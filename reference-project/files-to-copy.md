@@ -41,7 +41,7 @@ The Pest `arch()` rules are `tests/Unit/Arch*Test.php`, `ActionNamingArchitectur
 | Path | For |
 | --- | --- |
 | `AGENTS.md`, `CLAUDE.md`, `app/AGENTS.md`, `tests/AGENTS.md` | the glossary, the source order, the one-pattern table, the folder table, the test rules |
-| `docs/review-rubric.md`, `docs/decisions/0001-one-backend-pattern.md`, `docs/ci.md`, `docs/guards/ci-contract.md`, `KIT-FINDINGS.md` | the review rubric, a decision record, what each CI part does, a guard-rows file, where the starter found the kit wrong |
+| `docs/review-rubric.md`, `docs/decisions/0001-one-backend-pattern.md`, `docs/ci.md`, `docs/guards/ci-contract.md` | the review rubric, a decision record, what each CI part does, a guard-rows file |
 
 ## Example files with the one pattern to copy
 

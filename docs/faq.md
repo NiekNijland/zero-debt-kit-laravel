@@ -22,7 +22,7 @@ Use them; the kit assumes them. A level is a setting, not a ratchet: nothing sto
 
 ## Is it a Composer package?
 
-No. It is a program an agent runs, with shell tools you copy. A package for the guards and a versioned, checksum-locked script is an idea under consideration, not a promise. The guards are those of a running starter (`reference-project/README.md`); copy them from there, after the starter's `KIT-FINDINGS.md`.
+No. It is a program an agent runs, with shell tools you copy. A package for the guards and a versioned, checksum-locked script is an idea under consideration, not a promise. The guards are those of a running starter (`reference-project/README.md`); copy them from there.
 
 ## Does it work for stacks other than Laravel and React?
 

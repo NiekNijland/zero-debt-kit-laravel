@@ -2,16 +2,50 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-Green CI does not mean a codebase has a shape. You can have high coverage and PHPStan at level 8 and still end up with three ways to authorize a route, four ways to write a test helper and a new pattern with every pull request. A linter checks lines, not structure. With AI agents writing a growing share of the code, the drift gets faster.
+**Laravel lets you do anything. This kit makes CI decide what you may do.**
 
-This kit makes CI the quality gate for structure. It does that with two mechanisms:
+Plain Laravel is permissive on purpose. Pint, PHPStan and Pest check lines, not structure, so a green build still ends up with three ways to authorize a route, four test helpers and a new pattern per pull request. Agents write more of the code every month, and they copy whatever pattern they saw last. The drift gets faster, and review is the only thing in its way.
 
-- **Architecture tests** decide, per task, the one allowed way: where a class lives, what it may depend on, how a controller or a test is shaped. Code that does it another way fails the build, with a message that says what to do instead.
-- **Ratchets** are counters for everything that is still wrong: old violations, suppressions, skips, oversized files, baselines. A counter may only go down. A rise needs a commit with a tag and a reason that a code owner reads, and at zero the list is deleted and CI fails if it comes back.
+This kit moves that decision from review to CI. Per task there is one allowed way. Code that does it another way fails the build, with a message that says what to do instead. Everything still wrong today is counted, and the count can only go down.
 
-Together they are the guards. The result: anyone, including an agent working unattended, can contribute, and when CI is green the code fits the patterns the guards check. A guard only checks what its tests show it can see, and review covers the rest.
+- **Architecture tests** pin the one way: where a class lives, what it may depend on, how a controller or a test is shaped.
+- **Ratchets** count the rest: old violations, suppressions, skips, oversized files, baselines. A rise needs a commit tag and a reason that a code owner reads. At zero the list is deleted and CI fails if it comes back.
 
-## What the gate looks like
+The result: anyone, including an agent working unattended, can open a pull request, and a green build means the change fits the patterns the guards check. A guard only checks what its tests show it can see; review covers the rest.
+
+## Why this over plain Laravel
+
+| Plain Laravel + Pint, PHPStan, Pest | This kit |
+| --- | --- |
+| Conventions live in a wiki and in the heads of seniors. | Conventions are tests. The guide and the tree cannot disagree, because the layout guard is generated from the guide. |
+| A baseline file only grows. PHPStan's baseline is where errors go to be forgotten. | The baseline is a counter that may only shrink, and is deleted at zero. |
+| `@phpstan-ignore`, `markTestSkipped`, `// TODO` are free. | Each is a ratchet row. A new one fails the build unless a code owner accepts a written reason. |
+| Strict rules get switched off the day they hurt. | Turning a strictness switch off is itself a failing change: `min` rows count what is *on*. |
+| CI is a file anyone can weaken, and a pull request can rewrite its own gate. | A contract test checks 22 properties of the CI files, and the gate runs the *base branch's* copy of the ratchet script. |
+| An agent's output is as good as its prompt. | An agent's output is as good as the guards. It gets a red build with the fix in the message, and it loops until green. |
+| Coverage and quality are a dashboard people look at. | They are numbers in a committed file that CI enforces and only a tagged commit can lower. |
+
+## What cannot happen here that happens in plain Laravel
+
+Each line is a real guard of the kit (the kinds are in "Every guard"), not a convention.
+
+| In plain Laravel | In this kit | Why |
+| --- | --- | --- |
+| `env('STRIPE_KEY')` in a service class works until `config:cache` makes it return `null` in production. | The build fails with the replacement named. | A banned-call rule: an environment read has one allowed place, `config/`. |
+| A new class lands in `app/Services/Misc/` and the next author adds `app/Helpers/`. | The build fails: "no folder of the module table holds a class here". | The layout guard reads the layout table of the guide, so a folder the table does not name does not exist. |
+| A route takes `/invoices/{id}`, checks `can('view-invoices')` but not whose invoice it is. One tenant reads another's data. | A test asks the application for every route that takes a record id, builds a record that belongs to someone else, and expects a refusal. A new route is covered the moment it exists. | Object-level access test: it is generated from the route list, so nobody has to remember to write it. |
+| Someone adds `@phpstan-ignore` to get a green build, and a hundred more follow. | `analyser-ignore` goes from 0 to 1 and the build fails. A row at zero takes no override. | A ratchet row at zero. |
+| A flaky test is skipped "for now" and stays skipped for two years. | `test-skip` rises, the build fails, and the commit needs a tag and a reason a code owner reads. | A skipped test is a test that does not run, so it is counted. |
+| `Event::fake()` silences every listener, so the test passes while the real flow is broken. | `event-fake-all` is counted, shrink-only. | A fake with no list hides what is dispatched. |
+| Tests reach 90% coverage by asserting nothing. | The mutation floor fails: the code was changed and no test went red. | Tests that pass but cannot fail are counted by a committed mutation score. |
+| A queued job class is renamed or moved. Jobs already in the queue now point at a class that is gone. | A register guard fails: the name is stored in data but not on a sorted register, or is gone without an alias. | It protects queued payloads and stored class names across a move. |
+| Someone adds `continue-on-error: true`, an unpinned action or a job with no timeout, and the check is quietly hollow. | The contract test over the CI files fails. | Nothing may hide a failure, every image is pinned and every step has a time limit. |
+| `composer require` pulls a version with a known advisory. | It cannot be installed. | `advisory-block` is a `min` row, and audits block. An exception is one dated line that expires in 7 days and is never renewed. |
+| A 900-line controller grows by 40 lines per sprint. | A file over 400 lines, a method over 80, or an action over 40 fails the build. | Size guards. The existing oversized files sit under a cap that can only go down. |
+| The README says "see `docs/auth.md`" and the file was deleted a year ago. | The build fails. | A guide guard checks that every path a guide names exists. |
+| The strictness setting lives in one PR and is quietly reverted in another. | The revert is a failing change. | Strictness switches and formatter rules are counted from below, so removing one is a drop. |
+
+## What it looks like
 
 A class in a place the layout table does not allow. The architecture test names the rule, the place and the fix:
 
@@ -36,11 +70,20 @@ A tag counts only at the START OF A LINE of a commit message: the subject line c
 
 The first output is the message of a guard of the starter (`reference-project/README.md`); the second is what `tools/ci-ratchets.sh` prints when a suppression is added (the numbers are illustrative).
 
+## What it costs
+
+It is strict, and it is a program, not a package. Be sure before you start:
+
+- Getting an existing codebase to the end state is a ten-step cleanup, with three sign-off gates. It is work, and the agent does most of it.
+- One standard: there is no lighter version of done. The way in below is a start, not a smaller finish.
+- Scope: a Laravel (PHP 8.4+) backend, optionally with a React frontend, on Pest, PHPStan, Rector and Pint. Other stacks are out of scope.
+- The kit decides patterns. Only techniques differ between projects (`01-principles.md`, "Who decides what"). What an organisation manages for itself (a shared formatter config, shared pipeline images) is asked in step 1 and stays yours.
+
 ## What it is
 
 A program you hand to an AI agent in your repository. It measures the codebase, writes down the one way per task (with a file to copy), puts a guard in CI for every rule, and burns the old way down to zero in ten steps. You sign off at three gates and answer the questions that are yours; the agent does the rest. The end state: every task is done one way, the way is written down, a guard stops the old way coming back, every debt counter is at zero, and nothing lets a counter grow again.
 
-It is one standard: there is no lighter version of done. A reader who only wants a first guard has the path below; it is a way in, not a smaller finish.
+It is generic: it holds no organisation-specific rule, name, address or token.
 
 ## Minimal adoption: the ratchet script and three guards
 
@@ -55,12 +98,6 @@ You do not need the program to get the core effect. Two parts carry most of it: 
    They share the helpers `tests/Support/Narrow.php`, `tests/Support/RecursiveFiles.php` and `tests/Support/SourceSandbox.php`; the size guard also reads source through `tests/Support/Architecture/PhpFileInspector.php`, `PhpSource.php` and `PhpCallReader.php`. The shape of every guard (a detector class, a thin test with failing examples, passing examples and one case over the real tree) is `04-guards.md` C1.
 
 What you do not get this way: the layout, the written patterns, the burn-down, the end state, the guard over the pipeline and the review that keeps the guards honest. A project that stops here has a gate, not a finished cleanup.
-
-## Who it is for
-
-Teams on Laravel and React (Pest, PHPStan, Rector, Pint) that already have decent coverage and static analysis and still see patterns drift, especially when agents write code. The kit is for a Laravel (PHP) backend with a React frontend; a Laravel project without a frontend source folder is supported too. Other stacks are out of scope: the method can inspire them, but nothing is promised or proven.
-
-The kit decides the patterns and the structure, and only techniques differ between projects (`01-principles.md`, "Who decides what"). It is generic: it holds no organisation-specific rule, name, address or token. What an organisation manages for itself (a shared formatter config, shared pipeline images, an autofix commit) is asked in step 1 and stays the organisation's.
 
 ## Every guard
 
@@ -308,7 +345,7 @@ The worked example is the strict Laravel starter, <https://github.com/NiekNijlan
 
 - No dates, estimates or priorities: order comes from dependencies.
 - It does not decide product questions and does not touch the ticket system.
-- The starter is a project's end state. Copy from it by `reference-project/files-to-copy.md`, after the starter's `KIT-FINDINGS.md`; never paste a guard that names classes the target does not have.
+- The starter is a project's end state. Copy from it by `reference-project/files-to-copy.md`, never paste a guard that names classes the target does not have.
 - The scripts in `tools/` name no project: each starts with a config block the project fills in. What each needs on the runner and on a developer machine is in `tools/README.md`.
 - The kit is self-contained: nothing outside this folder is needed.
 - The PHP floor is 8.4 (`catalog/backend-laravel.md`, "Version floor per row").

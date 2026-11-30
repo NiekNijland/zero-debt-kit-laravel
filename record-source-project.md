@@ -2,7 +2,7 @@
 
 Optional reading. Each line is a lesson from the runs of this program so far (three Laravel projects, all on Bitbucket) and the place where it became an instruction. A run needs none of it: every instruction is in the numbered files and the catalogs. The file describes no project: it holds no profiles and only the few measured figures that a lesson needs.
 
-Where the reference falls short of the kit binds a run, so that list is not in this file: it is the starter's `KIT-FINDINGS.md` and `reference-project/README.md`, which `04-guards.md` C1 tells you to read before copying.
+Where the reference falls short of the kit binds a run, so that list is not in this file: it is `reference-project/README.md`, which `04-guards.md` C1 tells you to read before copying.
 
 ## Declaring zero, and measuring
 

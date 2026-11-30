@@ -2,7 +2,7 @@
 
 The worked example of this kit is a running project, not an extract: the strict Laravel starter, <https://github.com/NiekNijland/zero-debt-laravel>. It is a Laravel 13 application (a JSON API for notes with localized pages) built at the end state of this kit: PHPStan level 10, a test suite with 100% line coverage, the guards of `04-guards.md` rewritten for a real application, `scripts/checks.sh` green, and a nightly canary that runs the next kit version against it. Everything in it runs; a fix in a guard is a fix that was run.
 
-**Copy from the starter, not from this folder.** `files-to-copy.md` lists the starter paths a project copies and what each is for. Where the starter and the kit differ, the kit wins; the starter's `KIT-FINDINGS.md` lists the cases it found. The starter is pinned to a kit commit (`.zero-debt-kit-version`) and is therefore always a few steps behind the kit's `main`; `files-to-copy.md` names the commit its paths were read at.
+**Copy from the starter, not from this folder.** `files-to-copy.md` lists the starter paths a project copies and what each is for. Where the starter and the kit differ, the kit wins. The starter is pinned to a kit commit (`.zero-debt-kit-version`) and is therefore always a few steps behind the kit's `main`; `files-to-copy.md` names the commit its paths were read at.
 
 When a kit file says "the reference", "the worked example" or gives a bare file name in a Guard column (`tests/Unit/` for a test, `tests/Support/Architecture/` for a detector class), it means the starter at that path. A name the starter does not have is either in `examples/` here or is listed in `docs/starter-variants.md` as a variant that does not exist yet.
 
