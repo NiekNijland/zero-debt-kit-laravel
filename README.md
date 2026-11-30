@@ -2,52 +2,22 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-**Laravel lets you do anything. This kit makes CI decide what you may do.**
+CI for Laravel that decides how the code is written, not only whether it passes.
 
-Plain Laravel is permissive on purpose. Pint, PHPStan and Pest check lines, not structure, so a green build still ends up with three ways to authorize a route, four test helpers and a new pattern per pull request. Agents write more of the code every month, and they copy whatever pattern they saw last. The drift gets faster, and review is the only thing in its way.
+Laravel lets you do things many ways, and linters and static analysis check lines, not structure. So a green build still ends up with several ways to authorize a route and a new pattern in every pull request. An AI agent copies whichever pattern it saw last, and the only brake is a reviewer.
 
-This kit moves that decision from review to CI. Per task there is one allowed way. Code that does it another way fails the build, with a message that says what to do instead. Everything still wrong today is counted, and the count can only go down.
+This kit puts that brake in CI. For each task there is one allowed way. Code that does it another way fails the build, and the message says what to do instead. Everything that is still wrong today is counted, and the count can only go down.
 
-- **Architecture tests** pin the one way: where a class lives, what it may depend on, how a controller or a test is shaped.
-- **Ratchets** count the rest: old violations, suppressions, skips, oversized files, baselines. A rise needs a commit tag and a reason that a code owner reads. At zero the list is deleted and CI fails if it comes back.
+Two mechanisms do the work:
 
-The result: anyone, including an agent working unattended, can open a pull request, and a green build means the change fits the patterns the guards check. A guard only checks what its tests show it can see; review covers the rest.
+- Architecture tests pin the one way: where a class lives, what it may depend on, how a controller or a test is shaped.
+- Ratchets are counters for the rest: old violations, suppressions, skipped tests, oversized files. A counter that goes up fails the build, unless a commit carries a written reason that a code owner reads. At zero, the list is deleted and CI fails if it comes back.
 
-## Why this over plain Laravel
+An agent can open a pull request unattended, and a green build means the change fits the patterns the guards check. Review covers what a guard cannot see.
 
-| Plain Laravel + Pint, PHPStan, Pest | This kit |
-| --- | --- |
-| Conventions live in a wiki and in the heads of seniors. | Conventions are tests. The guide and the tree cannot disagree, because the layout guard is generated from the guide. |
-| A baseline file only grows. PHPStan's baseline is where errors go to be forgotten. | The baseline is a counter that may only shrink, and is deleted at zero. |
-| `@phpstan-ignore`, `markTestSkipped`, `// TODO` are free. | Each is a ratchet row. A new one fails the build unless a code owner accepts a written reason. |
-| Strict rules get switched off the day they hurt. | Turning a strictness switch off is itself a failing change: `min` rows count what is *on*. |
-| CI is a file anyone can weaken, and a pull request can rewrite its own gate. | A contract test checks 22 properties of the CI files, and the gate runs the *base branch's* copy of the ratchet script. |
-| An agent's output is as good as its prompt. | An agent's output is as good as the guards. It gets a red build with the fix in the message, and it loops until green. |
-| Coverage and quality are a dashboard people look at. | They are numbers in a committed file that CI enforces and only a tagged commit can lower. |
+## See it fail
 
-## What cannot happen here that happens in plain Laravel
-
-Each line is a real guard of the kit (the kinds are in "Every guard"), not a convention.
-
-| In plain Laravel | In this kit | Why |
-| --- | --- | --- |
-| `env('STRIPE_KEY')` in a service class works until `config:cache` makes it return `null` in production. | The build fails with the replacement named. | A banned-call rule: an environment read has one allowed place, `config/`. |
-| A new class lands in `app/Services/Misc/` and the next author adds `app/Helpers/`. | The build fails: "no folder of the module table holds a class here". | The layout guard reads the layout table of the guide, so a folder the table does not name does not exist. |
-| A route takes `/invoices/{id}`, checks `can('view-invoices')` but not whose invoice it is. One tenant reads another's data. | A test asks the application for every route that takes a record id, builds a record that belongs to someone else, and expects a refusal. A new route is covered the moment it exists. | Object-level access test: it is generated from the route list, so nobody has to remember to write it. |
-| Someone adds `@phpstan-ignore` to get a green build, and a hundred more follow. | `analyser-ignore` goes from 0 to 1 and the build fails. A row at zero takes no override. | A ratchet row at zero. |
-| A flaky test is skipped "for now" and stays skipped for two years. | `test-skip` rises, the build fails, and the commit needs a tag and a reason a code owner reads. | A skipped test is a test that does not run, so it is counted. |
-| `Event::fake()` silences every listener, so the test passes while the real flow is broken. | `event-fake-all` is counted, shrink-only. | A fake with no list hides what is dispatched. |
-| Tests reach 90% coverage by asserting nothing. | The mutation floor fails: the code was changed and no test went red. | Tests that pass but cannot fail are counted by a committed mutation score. |
-| A queued job class is renamed or moved. Jobs already in the queue now point at a class that is gone. | A register guard fails: the name is stored in data but not on a sorted register, or is gone without an alias. | It protects queued payloads and stored class names across a move. |
-| Someone adds `continue-on-error: true`, an unpinned action or a job with no timeout, and the check is quietly hollow. | The contract test over the CI files fails. | Nothing may hide a failure, every image is pinned and every step has a time limit. |
-| `composer require` pulls a version with a known advisory. | It cannot be installed. | `advisory-block` is a `min` row, and audits block. An exception is one dated line that expires in 7 days and is never renewed. |
-| A 900-line controller grows by 40 lines per sprint. | A file over 400 lines, a method over 80, or an action over 40 fails the build. | Size guards. The existing oversized files sit under a cap that can only go down. |
-| The README says "see `docs/auth.md`" and the file was deleted a year ago. | The build fails. | A guide guard checks that every path a guide names exists. |
-| The strictness setting lives in one PR and is quietly reverted in another. | The revert is a failing change. | Strictness switches and formatter rules are counted from below, so removing one is a drop. |
-
-## What it looks like
-
-A class in a place the layout table does not allow. The architecture test names the rule, the place and the fix:
+A class in a folder the layout table does not allow:
 
 ```text
 FAIL  keeps every class of a module in the folders of the module table of app/AGENTS.md
@@ -56,48 +26,56 @@ A class sits in <Domain>/<Folder>/[<Subdomain>/]<Class>.php, never in the module
 table does not name, as the table says.
 ```
 
-A suppression added to make a static-analysis error go away. The ratchet row is at zero, so the build fails, and a row at zero takes no override (three rows are named exceptions, below):
+A suppression added to silence the analyser. The counter was at zero, so the build fails and nothing can override it:
 
 ```text
 ratchet                                 may    base    head  change  result
 analyser-baseline                      down       0       0      +0  ok
 analyser-ignore                        down       0       1      +1  FAILS
-
-A ratchet moved the wrong way, or a row was redefined or removed. A row that is at 0 takes no override, except the rows of OVERRIDE_AT_ZERO: fix the entries. Other rows can be explained in a commit that touches that row's files, or this script for a redefined or removed row:
-  [ratchet: <name>] <reason>
-A tag counts only at the START OF A LINE of a commit message: the subject line counts, the middle of a line does not. A squash keeps only the tags written in the squash message: list every [ratchet: ...] line again.
 ```
 
-The first output is the message of a guard of the starter (`reference-project/README.md`); the second is what `tools/ci-ratchets.sh` prints when a suppression is added (the numbers are illustrative).
+The first message comes from the starter application (`reference-project/README.md`). The second is what `tools/ci-ratchets.sh` prints; the numbers are illustrative.
+
+## What plain Laravel lets through
+
+| Plain Laravel | With the kit |
+| --- | --- |
+| `env('STRIPE_KEY')` in a service class works until `config:cache` makes it return `null` in production. | The analyser switch `noEnvCallsOutsideOfConfig` fails the build. Only `config/` may read the environment. |
+| A route takes `/invoices/{id}` and checks that the user may view invoices, but not whose invoice it is. One tenant reads another's data. | One test asks the application for every route that takes a record id, builds a record that belongs to someone else and expects a refusal. A new route is covered the moment it exists. |
+| A new class lands in `app/Services/Misc/`, and the next author adds `app/Helpers/`. | The layout guard fails. It reads the layout table of the guide, so a folder the table does not name does not exist. |
+| Someone adds `@phpstan-ignore` to get green. Others follow. | `analyser-ignore` rises and the build fails. At zero nothing overrides it. |
+| A flaky test is skipped and stays skipped. | `test-skip` rises and the build fails, unless a commit explains why and a code owner reads it. |
+| Tests reach 90% coverage by asserting very little. | The mutation floor fails: the code was changed and no test went red. |
+| A queued job class is renamed. Jobs already in the queue point at a class that is gone. | The register guard fails when a stored class name is not on the register, or is gone without an alias. |
+| A CI step gets `continue-on-error`, an unpinned action or no time limit, and the check is hollow. | A contract test over the CI files fails. |
+| `composer require` pulls a version with a known advisory. | Composer refuses it, and the audit blocks the build. An exception is one dated line that expires within 7 days and is never renewed. |
+| A controller grows past 900 lines. | A file over 400 lines, a method over 80 or a controller action over 40 fails. Files already over the limit sit under a cap that only goes down. |
+| A guide names a file that was deleted a year ago. | The guide guard fails. |
+| A pull request loosens the gate itself, such as a ratchet script or a CI file. | Those files are guarded: the change needs a tagged reason, and the repository's code-owners rule sends it to a person. |
+
+Every row is one of the guards under "Every guard" below.
 
 ## What it costs
 
-It is strict, and it is a program, not a package. Be sure before you start:
+The kit is strict, and it is a program an agent runs, not a package you install.
 
-- Getting an existing codebase to the end state is a ten-step cleanup, with three sign-off gates. It is work, and the agent does most of it.
-- One standard: there is no lighter version of done. The way in below is a start, not a smaller finish.
-- Scope: a Laravel (PHP 8.4+) backend, optionally with a React frontend, on Pest, PHPStan, Rector and Pint. Other stacks are out of scope.
-- The kit decides patterns. Only techniques differ between projects (`01-principles.md`, "Who decides what"). What an organisation manages for itself (a shared formatter config, shared pipeline images) is asked in step 1 and stays yours.
+- Taking an existing codebase to the end state is a ten-step cleanup with three sign-offs from you. The agent does most of the work.
+- There is one standard of done. The shortcut below is a start, not a smaller finish.
+- It targets a Laravel backend (PHP 8.4 or later) with an optional React frontend, on Pest, PHPStan, Rector and Pint.
 
-## What it is
+## Try the core in an afternoon
 
-A program you hand to an AI agent in your repository. It measures the codebase, writes down the one way per task (with a file to copy), puts a guard in CI for every rule, and burns the old way down to zero in ten steps. You sign off at three gates and answer the questions that are yours; the agent does the rest. The end state: every task is done one way, the way is written down, a guard stops the old way coming back, every debt counter is at zero, and nothing lets a counter grow again.
+You do not need the program to get a counter that cannot grow and a few guards that fail with a message.
 
-It is generic: it holds no organisation-specific rule, name, address or token.
-
-## Minimal adoption: the ratchet script and three guards
-
-You do not need the program to get the core effect. Two parts carry most of it: a counter that cannot grow, and a few architecture tests that fail with a message.
-
-1. **The ratchet script.** Copy `tools/ci-ratchets.sh`, `tools/kit-config.sh` and `tools/debt-caps.json` into `scripts/` of your repository (the scripts are called with `bash`, they carry no executable bit). Fill in the config block at the top of `ci-ratchets.sh` (your source, test and frontend folders, the config files of your tools) and the base branch in `kit-config.sh`. Run `bash scripts/ci-ratchets.sh --head` to see every row's value today, and add `bash scripts/ci-ratchets.sh` as a blocking step of your pull-request pipeline. Run `bash scripts/ci-ratchets.sh --self-test` once: it proves each row counts the spellings it must. From then on no counter can grow; the rows are listed under "Every ratchet" and explained in `tools/README.md`. It needs `bash` 3.2 or later, `git`, and `jq`, `node` or `php` for the rows that read JSON.
-2. **Three guards from the starter** (`reference-project/files-to-copy.md` lists the paths; they were chosen because they need the least around them, and the PHP guards need the PHP parser package `nikic/php-parser`):
+1. The ratchet script. Copy `tools/ci-ratchets.sh`, `tools/kit-config.sh` and `tools/debt-caps.json` into `scripts/` of your repository (the scripts are called with `bash`, they carry no executable bit). Fill in the config block at the top of `ci-ratchets.sh` (your source, test and frontend folders, the config files of your tools) and the base branch in `kit-config.sh`. Run `bash scripts/ci-ratchets.sh --head` to see every row's value today, and add `bash scripts/ci-ratchets.sh` as a blocking step of your pull-request pipeline. Run `bash scripts/ci-ratchets.sh --self-test` once: it proves each row counts the spellings it must. From then on no counter can grow; the rows are listed under "Every ratchet" and explained in `tools/README.md`. It needs `bash` 3.2 or later, `git`, and `jq`, `node` or `php` for the rows that read JSON.
+2. Three guards from the starter (`reference-project/files-to-copy.md` lists the paths; they were chosen because they need the least around them, and the PHP guards need the PHP parser package `nikic/php-parser`):
    - the guard over the guides: `tests/Support/Architecture/DocumentedPathGuard.php` with `tests/Unit/DocumentedPathArchitectureTest.php` (every path a guide names exists);
    - the rules guard: `tests/Support/Architecture/GuideRulesGuard.php` with `tests/Unit/GuideRulesArchitectureTest.php` (the guide must keep saying what a rule says);
    - the size guard: `tests/Support/Architecture/FileSizeGuard.php` with `tests/Unit/FileSizeTest.php`.
 
    They share the helpers `tests/Support/Narrow.php`, `tests/Support/RecursiveFiles.php` and `tests/Support/SourceSandbox.php`; the size guard also reads source through `tests/Support/Architecture/PhpFileInspector.php`, `PhpSource.php` and `PhpCallReader.php`. The shape of every guard (a detector class, a thin test with failing examples, passing examples and one case over the real tree) is `04-guards.md` C1.
 
-What you do not get this way: the layout, the written patterns, the burn-down, the end state, the guard over the pipeline and the review that keeps the guards honest. A project that stops here has a gate, not a finished cleanup.
+The scripts are covered by a proof suite of more than 600 scenarios, and `ci-ratchets.sh --self-test` runs 382 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
 
 ## Every guard
 
@@ -163,7 +141,6 @@ One mechanism per kind of rule (`04-guards.md` C1 and the tables of `catalog/`).
 21. the audit of a deploying branch covers production dependencies only;
 22. the files that carry the guards are covered by a code-owners rule that names an owner.
 
-The starter holds a GitHub reader; the Bitbucket and GitLab readers of the earlier extract are no longer shipped (`docs/starter-variants.md`), and the skeletons of all three hosts are proved on examples (`tools/proof/fixtures/ci/`); `04-guards.md` C4 says which points each covers.
 
 ## Every ratchet
 
@@ -277,7 +254,7 @@ Then, in the target repository:
 | `/zero-debt:zero-debt-review <branch, PR or guard>` | cold review with `09-reviewer-brief.md` |
 | `/zero-debt:zero-debt-doctor` | run `tools/doctor.sh` against a kit checkout and explain the result |
 
-The plugin files validate locally with `claude plugin validate .`; installing from the marketplace has not been tested yet. The skills are plain `SKILL.md` files, so another agent can read them from `skills/`. Without a plugin, give the agent the folder path and paste `00-START-PROMPT.md` as "How to use it" says. Plugin instructions run with your agent's privileges: pin to a release tag (v0.12.0 once tagged) or a commit hash and read what you install (`SECURITY.md`).
+The skills are plain `SKILL.md` files, so another agent can read them from `skills/`. Without a plugin, give the agent the folder path and paste `00-START-PROMPT.md` as "How to use it" says. Plugin instructions run with your agent's privileges: pin to a release tag or a commit hash and read what you install (`SECURITY.md`).
 
 ## How to use it
 
@@ -287,7 +264,7 @@ The plugin files validate locally with `claude plugin validate .`; installing fr
 
 Step 1 changes no tracked file. It produces four files: a project profile, a measured plan with a dashboard of every counter, a backlog and a hand-off note.
 
-More: `docs/adoption-guide.md` (who it is for, what to prepare, what the three gates ask of you), `docs/faq.md` (how it differs from Deptrac, PHPArkitect, Pest arch, Betterer and SonarQube), `CHANGELOG.md` and `UPGRADING.md` (versions and how to move a project's copy), `tools/doctor.sh` (compares a project's scripts with the kit), `CONTRIBUTING.md`, `SECURITY.md`.
+More: `docs/adoption-guide.md` (who it is for, what to prepare, what the three gates ask of you), `docs/faq.md`, `CHANGELOG.md` and `UPGRADING.md` (versions and how to move a project's copy), `tools/doctor.sh` (compares a project's scripts with the kit), `CONTRIBUTING.md`, `SECURITY.md`.
 
 ## The ten steps
 
@@ -302,18 +279,9 @@ More: `docs/adoption-guide.md` (who it is for, what to prepare, what the three g
 9. **Fill and trim**: coverage to 95, missing tests that can fail, contract fixtures, the mutation run on changed files.
 10. **Lock and audit**: delete every list, repeat the review-only sweep, audit with fresh agents, run `--final`, and do the runtime check on the final commit.
 
-## What is proven and what is not
-
-- **The scripts are proven by a proof suite.** `tools/proof/proof.sh` builds scratch repositories and runs more than 600 scenarios against the scripts in `tools/` and `ci/` (it counts scenarios, not features), and `ci-ratchets.sh --self-test` runs 382 regex cases. The proof runs no real analyser, formatter, refactoring tool, coverage tool, unused-code tool or CI host; it replaces the secret scan by `true`.
-- **The program has been run on three Laravel applications, all hosted on Bitbucket.** The Bitbucket skeleton ran in real pipelines there, and the lessons of each run are written back into the kit. Only a few measured figures appear in the method files, each marked as one run; the rest of what the runs measured is not published here.
-- **GitHub Actions has run once.** The GitHub skeleton ran on one real repository (a private repository of a free plan, runner form). What was seen and what was not is in `04-guards.md` C4, "What has run". Treat the rest of the GitHub skeleton (the container form, the schedule, a stacked pull request, a required check) as unverified (`docs/adoption-guide.md`, "GitHub first-run notes").
-- **GitLab is untested.** The skeleton exists and is checked against examples only.
-- **Mutation tools.** The Pest, Infection and Stryker forms were run on scratch projects on 2026-11-26 (Pest 5.3.7, Infection 0.35.12, Stryker 10.1.1); the versions and the recorded outputs are in `tools/README.md`, "Mutation". The proof replays those outputs with a fake `npx` and fake `vendor/bin` scripts. Only the Pest form was also run on a sample of a real application. Not verified: Infection with Xdebug or phpdbg, a Stryker path that holds a comma, and a Stryker runner other than vitest.
-- **The reference is a starter, not a product**: a small running application (a notes API) built at the kit's end state; what it lacks (multi-tenancy, a frontend, the Bitbucket and GitLab readers) is in `docs/starter-variants.md`.
-
 ## About the reference
 
-The worked example is the strict Laravel starter, <https://github.com/NiekNijland/zero-debt-laravel>: a running Laravel application with the guards, configs, scripts and guides of the kit, and a nightly canary against the kit's `main` (`.github/workflows/starter-canary.yml`, a proposal: not run yet). `reference-project/` is the pointer to it: `README.md`, `files-to-copy.md` (the starter's paths and what each is for) and a few examples that do not run. The starter is pinned to a kit commit and lags the kit; where they differ, the kit wins.
+The worked example is the strict Laravel starter, <https://github.com/NiekNijland/zero-debt-laravel>: a running Laravel application with the guards, configs, scripts and guides of the kit. `reference-project/` is the pointer to it: `README.md`, `files-to-copy.md` (the starter's paths and what each is for) and a few examples that do not run. Where the starter and the kit differ, the kit wins.
 
 ## Files
 
