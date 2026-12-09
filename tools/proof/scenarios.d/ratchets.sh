@@ -202,4 +202,14 @@ branch x20
 edit scripts/ci-ratchets.sh 's/^TEST_SKIP_PATHS="tests"/TEST_SKIP_PATHS=""/'
 check_php RX39 "test-skip with an empty TEST_SKIP_PATHS counts 0 and does not complain about a pathspec" 0 '^test-skip max 0$' "$SHELL_BIN" -c "CHECK_BASE=main '$SHELL_BIN' scripts/ci-ratchets.sh --head 2>&1"
 
+# ---------------------------------------------------------------- a row whose files did not change is counted once
+branch x21
+printf 'a note\n' > rx40-note.txt
+commit "PROJ-5 docs: a file that no row reads"
+mkdir -p "$ROOT/gitlog"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' "$ROOT/gitlog/calls" "$(command -v git)" > "$ROOT/gitlog/git"
+chmod +x "$ROOT/gitlog/git"
+: > "$ROOT/gitlog/calls"
+check RX40 "a row over files that did not change is not counted again on the merge base" 0 '^0 greps on the merge base$' "$SHELL_BIN" -c "PATH='$ROOT/gitlog':\$PATH CHECK_BASE=main '$SHELL_BIN' scripts/ci-ratchets.sh > /dev/null 2>&1; base=\$(git rev-parse main); printf '%s greps on the merge base\n' \"\$(grep -c -E \" grep .* \$base( |\$)\" '$ROOT/gitlog/calls')\""
+
 ROOT="$RX_SAVED_ROOT"
