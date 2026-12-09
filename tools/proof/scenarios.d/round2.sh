@@ -94,6 +94,9 @@ mkdir -p "$NX_CHK/scripts" "$NX_STUBS"
 ) > /dev/null 2>&1
 printf '#!/bin/sh\necho "gitleaks $*"\nexit 1\n' > "$NX_STUBS/gitleaks"
 chmod +x "$NX_STUBS/gitleaks"
+mkdir -p "$NX/clean"
+printf '#!/bin/sh\nexit 0\n' > "$NX/clean/gitleaks"
+chmod +x "$NX/clean/gitleaks"
 nxc() { (cd "$NX_CHK" && "$@"); }
 check NX15 "checks.sh: CHECK_BASE=origin/main reaches the secret scan as the range origin/main..HEAD" fail 'log-opts=origin/main\.\.HEAD' nxc env CHECK_BASE=origin/main PATH="$NX_STUBS:$PATH" "$SHELL_BIN" scripts/checks.sh --part repo
-check NX16 "prepush.sh: CHECK_BASE=origin/main fetches the base main and every part passes" 0 '^PASS +[0-9]+s +Format' nxc env CHECK_BASE=origin/main "$SHELL_BIN" scripts/prepush.sh
+check NX16 "prepush.sh: CHECK_BASE=origin/main fetches the base main and every part passes" 0 '^PASS +[0-9]+s +Format' nxc env CHECK_BASE=origin/main PATH="$NX/clean:$PATH" "$SHELL_BIN" scripts/prepush.sh

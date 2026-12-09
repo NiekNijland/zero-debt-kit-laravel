@@ -6,10 +6,11 @@ CX_BARE="$ROOT/cx-origin.git"
 CX_WORK="$ROOT/cx-work"
 CX_OTHER="$ROOT/cx-other"
 CX_STUBS="$ROOT/cx-stubs"
+CX_CLEAN="$ROOT/cx-clean"
 if [ -f "$KIT/ci/checks.sh" ] && [ -f "$KIT/ci/prepush.sh" ]; then
     git init -q --bare -b main "$CX_BARE"
     git init -q -b main "$CX_WORK"
-    mkdir -p "$CX_WORK/scripts" "$CX_STUBS"
+    mkdir -p "$CX_WORK/scripts" "$CX_STUBS" "$CX_CLEAN"
     (
         cd "$CX_WORK" || exit 1
         git remote add origin "file://$CX_BARE"
@@ -31,6 +32,9 @@ if [ -f "$KIT/ci/checks.sh" ] && [ -f "$KIT/ci/prepush.sh" ]; then
     # A gitleaks that only prints the range it was given and fails, so the log shows it.
     printf '#!/bin/sh\necho "gitleaks $*"\nexit 1\n' > "$CX_STUBS/gitleaks"
     chmod +x "$CX_STUBS/gitleaks"
+    # A gitleaks that finds nothing, for the runs where every part must pass: a hosted runner has no gitleaks of its own.
+    printf '#!/bin/sh\nexit 0\n' > "$CX_CLEAN/gitleaks"
+    chmod +x "$CX_CLEAN/gitleaks"
 
     cx() { (cd "$CX_WORK" && "$@"); }
 
@@ -65,7 +69,7 @@ if [ -f "$KIT/ci/checks.sh" ] && [ -f "$KIT/ci/prepush.sh" ]; then
         cd "$CX_OTHER" && echo one > one.txt && git add -A && git commit -q -m "PROJ-2 feat: one" && git push -q origin main
     ) > /dev/null 2>&1
     cx_prepush_run() {
-        (cd "$CX_WORK" && env -u CHECK_BASE "$SHELL_BIN" scripts/prepush.sh 2>&1)
+        (cd "$CX_WORK" && env -u CHECK_BASE PATH="$CX_CLEAN:$PATH" "$SHELL_BIN" scripts/prepush.sh 2>&1)
         local status=$?
         return $status
     }

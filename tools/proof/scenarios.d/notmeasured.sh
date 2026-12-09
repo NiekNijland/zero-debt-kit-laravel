@@ -39,7 +39,7 @@ check_php NMD08 "dashboard: a row that reads the lock file needs no vendor folde
 git checkout -q -- scripts/debt-dashboard.sh
 
 branch nm-sum
-edit scripts/debt-dashboard.sh "s#cat fixtures/majors.json \| json 'count locked'#echo \$(( \$(cat fixtures/majors.json | json 'count locked') + \$(pnpm outdated --json | json 'count .') ))#"
+edit scripts/debt-dashboard.sh "s#cat fixtures/majors.json \| json 'count locked'#echo \\\\\$(( \\\\\$(cat fixtures/majors.json | json 'count locked') + \\\\\$(pnpm outdated --json | json 'count .') ))#"
 check_php NMD09 "dashboard: a sum over two package managers is not measured when one is not installed (empty reads as 0 in the sum)" 0 'not measured: pnpm is not installed|^pnpm is installed here' "$SHELL_BIN" -c "if command -v pnpm > /dev/null 2>&1; then echo 'pnpm is installed here'; else bash scripts/debt-dashboard.sh --offline; fi; exit 0"
 git checkout -q -- scripts/debt-dashboard.sh
 
