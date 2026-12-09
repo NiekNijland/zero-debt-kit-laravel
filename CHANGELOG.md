@@ -16,6 +16,9 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 - The guard step loads the guard files only (PHP: `--group=arch tests/Unit/*Test.php`, not the bare group, which loads the whole suite to keep it), and the test step leaves the group out (`--exclude-group=arch`), so a guard runs once and without coverage. The contract test fails a bare group command and a test that joins the group outside the files the guard step loads, by a group call, a group attribute or a rule of `arch()` (`04-guards.md` C1 and C4 point 4; `tools/README.md`). Changed script: the placeholder of the task `Guard tests` in `checks.sh`.
 - A project upgrades by hand from the starter: copy `tests/Support/Architecture/PhpSource.php`, `GuardGroupGuard.php` and `ForbiddenFunctionGuard.php` with `tests/Unit/ForbiddenFunctionArchitectureTest.php`, give a guard that changes a tree `PhpSource::fresh()`, delete the test file that calls `arch()->preset()` (and `preset()` of the analyser type of `arch()`), add the guard files to the task `Guard tests` and `--exclude-group=arch` to the backend test command. Before the last step, run the guard group once with coverage: it must cover no line of the source tree, or the coverage floor drops.
 
+### Fixed
+- Proof scenarios `CX10` and `NX16` ran the real `gitleaks` inside `prepush.sh`, which a hosted runner does not have, so the proof failed on GitHub since 0.13.0 while it passed on a machine with gitleaks; they now run with a stub that finds nothing. `NMD09` wrote `$(...)` into a double-quoted `COMMAND_ROWS` entry, which runs when the array is defined (the trap `tools/README.md`, "Adding a row", point 9, warns about), so on a machine without pnpm the row never reached the check; the edit now writes `\$(...)`. No script changed.
+
 ## [0.13.1] - 2026-11-30
 
 ### Fixed
