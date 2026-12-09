@@ -244,7 +244,7 @@ TASKS=(
     "Analyser::<static analyser and type checker over the whole tree>"
     "Type coverage::<type coverage of the source, minimum 100>"
     "Lint::<linter over the whole tree, zero warnings allowed>"
-    "Guard tests::<test runner command that runs the guard group and nothing else>"
+    "Guard tests::<test runner command that runs the guard group over the guard files only, and nothing else>"
 )
 if [ "$RUN" = "--main" ]; then
     # A deploying branch audits production dependencies only: an advisory in a development tool with no fix must not stop a hotfix.

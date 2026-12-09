@@ -8,6 +8,12 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 
 ## [Unreleased]
 
+### Changed
+- The guards of one run parse each source once per form (`04-guards.md` C1): the shared reader keeps the tree of a source by its content and hands every guard the same tree, a guard that changes a tree takes its own copy, and a guard that looks for a few names skips a file whose text names none of them. In the starter the guard group went from 4,703 parses of 1,211 sources to 2,292; in a bigger project the saving grows with the number of guards times the number of files.
+- The `php` and `security` architecture presets are held by one detector class on the shared trees (`ForbiddenFunctionGuard` of the starter), in Pest and PHPUnit projects alike; Pest's `arch()->preset()` is not called any more, because it parses every file again with its own parser (`catalog/tests-database-ci-docs.md`, "Architecture presets"; `catalog/backend-laravel.md`).
+- The guard step loads the guard files only (PHP: `--group=arch tests/Unit/*Test.php`, not the bare group, which loads the whole suite to keep it), and the test step leaves the group out (`--exclude-group=arch`), so a guard runs once and without coverage. The contract test fails a bare group command and a test that joins the group outside the files the guard step loads, by a group call, a group attribute or a rule of `arch()` (`04-guards.md` C1 and C4 point 4; `tools/README.md`). Changed script: the placeholder of the task `Guard tests` in `checks.sh`.
+- A project upgrades by hand from the starter: copy `tests/Support/Architecture/PhpSource.php`, `GuardGroupGuard.php` and `ForbiddenFunctionGuard.php` with `tests/Unit/ForbiddenFunctionArchitectureTest.php`, give a guard that changes a tree `PhpSource::fresh()`, delete the test file that calls `arch()->preset()` (and `preset()` of the analyser type of `arch()`), add the guard files to the task `Guard tests` and `--exclude-group=arch` to the backend test command. Before the last step, run the guard group once with coverage: it must cover no line of the source tree, or the coverage floor drops.
+
 ## [0.13.1] - 2026-11-30
 
 ### Fixed
