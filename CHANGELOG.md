@@ -8,6 +8,8 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-09
+
 ### Changed
 - The guards of one run parse each source once per form (`04-guards.md` C1): the shared reader keeps the tree of a source by its content and hands every guard the same tree, a guard that changes a tree takes its own copy, and a guard that looks for a few names skips a file whose text names none of them. In the starter the guard group went from 4,703 parses of 1,211 sources to 2,292; in a bigger project the saving grows with the number of guards times the number of files.
 - The `php` and `security` architecture presets are held by one detector class on the shared trees (`ForbiddenFunctionGuard` of the starter), in Pest and PHPUnit projects alike; Pest's `arch()->preset()` is not called any more, because it parses every file again with its own parser (`catalog/tests-database-ci-docs.md`, "Architecture presets"; `catalog/backend-laravel.md`).
