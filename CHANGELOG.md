@@ -8,6 +8,8 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 
 ## [Unreleased]
 
+- `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
+
 ## [0.14.0] - 2026-12-09
 
 ### Changed
