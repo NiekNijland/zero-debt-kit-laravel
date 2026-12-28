@@ -6,7 +6,7 @@ version, and every release says which scripts changed, because a project's copie
 
 No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9.0 are reconstructed from the history of the repository and are grouped by theme.
 
-## [Unreleased]
+## [0.15.0] - 2026-12-28
 
 Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `doctor.sh`. New scripts: `script-lint.sh`, `release-gate.sh`, `artifact-scan.sh`, `ssr-selfcontained.mjs`, `bundle-budget.mjs`, `names-stable.mjs`, `alert-failure.sh`, `release-build.sh`.
 
