@@ -1,0 +1,13 @@
+{
+    "build": "public/build",
+    "pages": {
+        "folder": "resources/js/pages",
+        "match": "\\.(tsx|jsx)$",
+        "ignore": "\\.(test|spec|stories)\\."
+    },
+    "shared": ["resources/js/app.tsx"],
+    "budgets": {},
+    "exempt": {},
+    "deferred": [],
+    "forbidden": []
+}
