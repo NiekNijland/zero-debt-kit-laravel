@@ -297,3 +297,21 @@ dg --upgrade-plan --apply > "$DG/apply.out" 2>&1
 check DG03 "doctor --apply: the .mjs tool gets the kit's body back, parsed by node and not by bash" 0 '^same$' "$SHELL_BIN" -c "cmp '$DG/p/scripts/names-stable.mjs' '$DG/kit/tools/names-stable.mjs' && echo same"
 command rm "$DG/p/scripts/script-lint.sh"
 check DG04 "doctor: a missing script-lint.sh is a divergence, checks.sh calls it" fail 'script-lint\.sh +missing' dg
+
+# ---------------------------------------------------------------- the pipeline files
+# sk_code <file>: the lines that are no comment.
+sk_code() { grep -v -E '^[[:space:]]*#' "$KIT/ci/$1"; }
+sk_count() { sk_code "$1" | grep -c -E -e "$2"; true; }
+for f in github-actions github-actions-runner; do
+    check "SK01-$f" "$f.yml: each of the three jobs that run the task Script lint installs actionlint" 0 '^3$' sk_count "$f.yml" 'name: Install actionlint'
+    check "SK02-$f" "$f.yml: a job builds the release on every pull request with scripts/release-build.sh" 0 '^1$' sk_count "$f.yml" 'run: bash scripts/release-build\.sh'
+done
+check SK03 "gitlab-ci.yml: release build job and alert job" 0 '^2$' sk_count gitlab-ci.yml 'bash scripts/(release-build|alert-failure)\.sh'
+check SK04 "gitlab-ci.yml: the three run kinds of checks.sh install the linters" 0 '^3$' sk_count gitlab-ci.yml '<install .*shellcheck'
+check SK05 "bitbucket-pipelines.yml: release build on the pull request and on the deploying branch" 0 '^2$' sk_count bitbucket-pipelines.yml 'bash scripts/release-build\.sh'
+check SK06 "bitbucket-pipelines.yml: every step of the deploying branches and the scheduled step report a failure" 0 '^9 9$' "$SHELL_BIN" -c "steps=\$(sed -n '/^  branches:/,\$p' '$KIT/ci/bitbucket-pipelines.yml' | grep -c -E '^ +name: '); echo \"\$steps \$(grep -c -E 'bash scripts/alert-failure\\.sh' '$KIT/ci/bitbucket-pipelines.yml')\""
+check SK07 "github-actions-alert.yml: checks out the default branch only, never the ref of the run it reports" 0 '^0$' sk_count github-actions-alert.yml 'ref:|head_sha'
+check SK08 "github-actions-alert.yml: no value of the reported run inside a run: line" 0 '^0$' sk_count github-actions-alert.yml 'run:.*github\.event'
+check SK09 "github-actions-alert.yml: fires on completed runs and passes what the script reads" 0 '^9$' sk_count github-actions-alert.yml 'types: \[completed\]|ALERT_(EVENT|CONCLUSION|NAME|BRANCH|RUN_URL|WORKFLOW_ID|RUN_NUMBER):|run: bash scripts/alert-failure\.sh'
+check SK10 "github-actions-release.yml: the build needs the gate, and a release in flight is never cancelled" 0 '^4$' sk_count github-actions-release.yml 'needs: gate|cancel-in-progress: false|run: bash scripts/(release-gate|release-build)\.sh'
+check SK11 "no pipeline file of these names a secrets.* value" 0 '^0 0$' "$SHELL_BIN" -c "for f in github-actions-alert github-actions-release; do grep -v -E '^[[:space:]]*#' '$KIT'/ci/\$f.yml | grep -c 'secrets\\.'; done | tr '\n' ' ' | sed 's/ \$//'"

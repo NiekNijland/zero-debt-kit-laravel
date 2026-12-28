@@ -75,7 +75,7 @@ You do not need the program to get a counter that cannot grow and a few guards t
 
    They share the helpers `tests/Support/Narrow.php`, `tests/Support/RecursiveFiles.php` and `tests/Support/SourceSandbox.php`; the size guard also reads source through `tests/Support/Architecture/PhpFileInspector.php`, `PhpSource.php` and `PhpCallReader.php`. The shape of every guard (a detector class, a thin test with failing examples, passing examples and one case over the real tree) is `04-guards.md` C1.
 
-The scripts are covered by a proof suite of more than 600 scenarios, and `ci-ratchets.sh --self-test` runs 382 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
+The scripts are covered by a proof suite of more than 800 scenarios, and `ci-ratchets.sh --self-test` runs 382 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
 
 ## Every guard
 
