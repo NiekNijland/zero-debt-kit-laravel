@@ -1499,7 +1499,7 @@ echo
 echo "bash under test: $("$SHELL_BIN" -c 'echo $BASH_VERSION')"
 column -t -s '|' "$TABLE" 2> /dev/null || cat "$TABLE"
 echo
-echo "$PASSED as expected, $FAILED wrong, $SKIPPED skipped (needs php). Full output: $LOG"
+echo "$PASSED as expected, $FAILED wrong, $SKIPPED skipped (a tool they need is absent). Full output: $LOG"
 if [ -n "${PROOF_ONLY:-}" ] && [ "$((PASSED + FAILED + SKIPPED))" -eq 0 ]; then
     echo "Proof: PROOF_ONLY=$PROOF_ONLY selected scenarios by id but none of them ran: that is no green run." >&2
     exit 64
