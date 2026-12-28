@@ -78,3 +78,14 @@ Where the reference falls short of the kit binds a run, so that list is not in t
 | A chain queued before a class move died after it: a serialized closure names its defining class and every class of its body, and only a run that dispatches on the old tree and processes on the new sees it. | `05-program.md` D4 point 5 and D9; `10-hazards.md`, "Stored names"; `04-guards.md` C1 (register row) |
 | The move tool was one fifth rename rules; five phases, a return mode and a map-driven TypeScript tool were what moved a large tree of classes. | `05-program.md` D9 ("The move tool"); `tools/move-ts.mjs`; `tools/map-normalise.sh` |
 | An uncounted flake class (ties in an ordering, unseeded random values, timer-dependent delays) and a prevent flag with no fake stayed in the base until a sweep found them. | `05-program.md` step 2 and step 4; `catalog/backend-laravel.md` ("Ordering a read"); `catalog/tests-database-ci-docs.md` ("Hermetic base set-up") |
+
+## Running in production
+
+| Lesson | Now an instruction in |
+| --- | --- |
+| A cached object, a queued payload and a tight queue timing all pass the tests and fail only after a deploy: the test stores do not serialize, and no test queues on one release and reads on another. | `catalog/backend-laravel.md`, "Cached values", "Limits of a queued class" and "Old payloads stay readable" |
+| A server-rendering bundle that needed a package the artifact left out failed only after the deploy, while the running release still looked fine. | `catalog/tests-database-ci-docs.md`, "Start what you ship" |
+| A one-off read with a `null` filter loaded a whole table and took the host down. | `10-hazards.md`, "Reading real data and printing" |
+| A check and a merge in one command merged a red result; a report mode that compares nothing was read as a pass. | `07-process.md` section 8; `10-hazards.md`, "Checks and tooling" |
+| A green signal next to the problem was taken for proof, twice. | `08-builder-rules.md`, "Code rules"; `09-reviewer-brief.md`, "Say how you know" |
+

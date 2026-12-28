@@ -70,6 +70,10 @@ Filled in during step 1 from the repository and the hosting API. Mark each line 
 - How the main branch deploys, how often:
 - Who rolls back a release, how that person is reached, and how a rollback is done:
 - Queue workers: do they restart with a deploy, and how long can old payloads live:
+- Each queue connection's `retry_after`, and each worker's timeout, with the queues it serves (`catalog/backend-laravel.md`, "Limits of a queued class"):
+- Where a failed scheduled or main-branch run is announced, and who reads it:
+- Log retention per channel, and the error tracker's quota per environment:
+- How a new release is asked before it takes traffic (`catalog/tests-database-ci-docs.md`, "Smoke on the new release"):
 - What to watch after a deploy (error tracker and its query, queue dashboard, failed jobs):
 - Preview environments, tags that skip them:
 - Retention period of soft-deleted rows (asked in 1.10, where the project has any):

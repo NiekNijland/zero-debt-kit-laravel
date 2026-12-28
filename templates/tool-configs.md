@@ -298,6 +298,36 @@ The include of `conf/bleedingEdge.neon` stays in `phpstan.neon`, so the row `ana
 
 These eleven options merge into the project's own `compilerOptions` (module, JSX, paths and the rest stay the project's). The block holds no comment: a switch that is commented out is not counted, and the row would drop. Verify a copy with the expression of the script (`ANALYSER_SWITCHES`): `grep -o -E "$ANALYSER_SWITCHES" phpstan.neon tsconfig.json | wc -l` prints 18, which is the target `--final` holds the row at.
 
+## Test runner strictness (`phpunit.xml`)
+
+Attributes of the `<phpunit>` element, for Pest and PHPUnit alike. A run with any of these findings fails.
+
+```xml
+failOnRisky="true"
+failOnWarning="true"
+failOnNotice="true"
+failOnDeprecation="true"
+failOnPhpunitDeprecation="true"
+beStrictAboutTestsThatDoNotTestAnything="true"
+beStrictAboutOutputDuringTests="true"
+```
+
+Check each name against `vendor/phpunit/phpunit/phpunit.xsd` of the installed version. The `<source>` element names the project's own folders, which is what a deprecation is judged against. An attribute that is switched off is a counted exception like a lint rule that is off.
+
+For Vitest, in `vitest.config.ts`:
+
+```ts
+envDir: false,
+test: {
+    allowOnly: false,
+    passWithNoTests: false,
+    expect: { requireAssertions: true },
+    restoreMocks: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+},
+```
+
 ## Dependency bot (`renovate.json`, or `.github/dependabot.yml`)
 
 One bot in every project, never two: Renovate is the kit's, and the file is committed at the repository root. A GitHub project that already runs Dependabot (step 1 reads it, `02-step-1-discover.md` 1.1) keeps it and takes the Dependabot form below; the rules are the same and only the spelling differs.

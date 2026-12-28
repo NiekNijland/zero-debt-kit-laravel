@@ -18,12 +18,20 @@ Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `do
 - `tools/artifact-scan.sh`, `tools/ssr-selfcontained.mjs`, `tools/bundle-budget.mjs` (with `bundle-budgets.json`) and `tools/names-stable.mjs`: checks of the built artifact and assets.
 - `ci/release-build.sh`: the release build steps, run on every pull request by the new `release-build` job of the pipeline skeletons.
 - `tools/alert-failure.sh` and `ci/github-actions-alert.yml`: a failed scheduled run, or two failed pushes in a row, reaches someone.
+- Catalog, backend: deploy-safe caching (`serializable_classes`, a version and shape fingerprint per key), the order job timeout < worker timeout < `retry_after`, `uniqueFor` on unique jobs, stored payloads of queued classes that the head can still read, explicit HTTP timeouts, `.env.example` in both directions, a list of the guest routes that change something, `strcmp` read by its sign.
+- Catalog, frontend: one helper for lazy chunks, a time limit, fallback and count for server rendering, no release id in built assets, bundle budgets.
+- Catalog, tests and CI: runner strictness with the block in `templates/tool-configs.md`, a test run independent of the local `.env`, a block for document databases, `explain` tests for hot queries, start what you ship, smoke on the new release before it takes traffic, an artifact scan with a self-test that runs the scan, shell and workflow lint, a release gate for hosts without branch protection, an alert for a run nobody watches, translation placeholders and plurals.
+- `04-guards.md` C4: the optional reuse of a verified tree; the code-owners rule covers the configs that decide what a check sees.
+- `10-hazards.md`: "Reading real data and printing", "Queues, logs and deploys", "Small traps", and that a report mode is not a pass. `07-process.md`, `08-builder-rules.md` and `09-reviewer-brief.md`: check and merge are two commands, a bug is reproduced before it is fixed, a green signal nearby is no proof.
+- `reference-project/README.md` and `docs/starter-variants.md`: the starter has a frontend.
+- The guards named here as starter files (`CacheAllowlistGuard`, `CacheKeyVersionGuard`, `QueueTimeoutChainGuard`, `QueuePayloadGuard`, `HttpTimeoutGuard`, `EnvExampleGuard`, `TranslationParityGuard`, the guest-route coverage test) are built in the starter; rows without a worked example say so.
 
 ### Changed
 - `GUARDED_FILES` and `ci/CODEOWNERS.example` cover the configs that decide what a check sees, the baselines and the manifests: changing one now needs `[ratchet: script] <reason>`. A project that set its own `GUARDED_FILES` adds them by hand.
 - The new `max` rows are in `OVERRIDE_AT_ZERO`.
 - `--head` says on standard error that it compares nothing.
 - `ci/checks.sh` has the task `Script lint`; `keyed-baseline.sh` has the format `lint`; `doctor.sh` compares the new scripts; the CI image example holds `shellcheck`. A project that upgrades adds `script-lint.sh`, installs `shellcheck` and `actionlint`, writes the baseline once with `bash scripts/script-lint.sh --init`, and requires the check `release-build`.
+- `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
 
 ### Fixed
 - `ci-ratchets.sh` stopped with exit 128 and no message when the merge base had the script and no `kit-config.sh`.
@@ -33,8 +41,6 @@ Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `do
 - The self-test failed when two rows excluded the same file.
 - A table of the merge base in an older form was not read, so every row was new.
 - A `block` row over a folder counted the folder's listing, so it counted nothing.
-
-- `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
 
 ## [0.14.0] - 2026-12-09
 

@@ -15,13 +15,13 @@ Only what the starter does not cover and a reader can follow without an applicat
 | `examples/php/app/Http/Middleware/RunInTransaction.php` | the shape of the transaction middleware that `10-hazards.md` describes | the starter has no hazards of this kind |
 | `examples/php/tests/Support/Architecture/CountedList.php`, `examples/php/tests/Unit/CountedListTest.php` | the counted list of `04-guards.md` C5: a committed file, `added()`, `stale()`, `violations()` | the starter keeps no counted list |
 | `examples/php/tests/Support/Architecture/StoredNameRegisterGuard.php`, `examples/php/tests/Unit/StoredNameRegisterArchitectureTest.php`, `examples/php/database/stored-names/` | stored class names as register files compared with the code in both directions | the starter has no queue, event or notification classes that are stored by name |
-| `examples/frontend/` | `eslint.config.js`, `knip.json`, `tsconfig.json` and the `AGENTS.md` of the frontend folders (React with Inertia) | the starter has no frontend; `catalog/frontend-react.md` points here |
+| `examples/frontend/` | `eslint.config.js`, `knip.json`, `tsconfig.json` and the `AGENTS.md` of the frontend folders (React with Inertia) | the starter's frontend is one page and does not hold the layered layout or the per-layer rules; `catalog/frontend-react.md` points here |
 
 The PHP examples need the shared reader of the starter (`PhpSource`, `PhpFileInspector`, `ClassGraph`, `PhpCallReader`) and its `SourceSandbox`; copy those from the starter first (`AuxiliarySecretRule` needs none of them). They were written for an earlier revision of the guard folder, were never run as a whole, and the prose in them is for the reader of the kit (a project deletes it: the ratchet row `comments` counts it).
 
 ## What is not here
 
-The guards for a multi-tenant application, for the frontend (Inertia pages, generated TypeScript types, translation keys of the frontend), the CI guards for Bitbucket and GitLab, the guards for broadcast channels, flash messages, registries and moved classes, and the coverage tests for morph maps, soft-delete pruning and audit events were in the earlier extract and are not in the starter. They are listed with what each taught in `docs/starter-variants.md`, as the backlog of starter variants; the kit still prescribes each of them (`catalog/`, `04-guards.md`) and says how to build it.
+The guards for a multi-tenant application, for frontend file naming by layer, the CI guards for Bitbucket and GitLab, the guards for broadcast channels, flash messages, registries and moved classes, and the coverage tests for morph maps, soft-delete pruning and audit events were in the earlier extract and are not in the starter. They are listed with what each taught in `docs/starter-variants.md`, as the backlog of starter variants; the kit still prescribes each of them (`catalog/`, `04-guards.md`) and says how to build it.
 
 The CI skeletons of the kit (`ci/`) are proved against example files that live with the proof, not here: `tools/proof/fixtures/ci/CiHostExamples.php`. The starter's own GitHub guard reads the one workflow the starter uses.
 
