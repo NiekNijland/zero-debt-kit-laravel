@@ -10,7 +10,7 @@ TEST_PATHS="tests"
 TEST_SKIP_PATHS="tests"
 FRONTEND_PATHS="resources/js,vite.config.ts?,vitest.setup.ts?"
 # Codemods live in tools/codemods and project scripts written in a source language (scripts/<name>.mjs) are named here: no row counts them.
-UNCOUNTED_PATHS="public?,eslint.config.js?,rector.php?,tools/codemods?"
+UNCOUNTED_PATHS="public?,eslint.config.js?,rector.php?,tools/codemods?,scripts/ssr-selfcontained.mjs?,scripts/bundle-budget.mjs?,scripts/names-stable.mjs?"
 SOURCE_EXTENSIONS="php,js,jsx,mjs,cjs,ts,tsx,mts,cts,vue"
 ANALYSER_CONFIGS="phpstan.neon"
 ANALYSER_BASELINE="phpstan-baseline.neon?"
@@ -50,10 +50,15 @@ SECRET_SCAN_CONFIG=".gitleaks.toml?"
 JS_MANIFEST="package.json?"
 # The folders whose guards can hold an exemption list: the guard tests, their detector classes and the linter rules of the project.
 GUARD_PATHS="tests/Support?,tests/Guards?,tests/Architecture?,tests/Unit?,tools/eslint?"
+# The budgets of bundle-budget.mjs: checked for weakening only (below), so a new page or a lower budget is free.
+BUNDLE_BUDGETS="scripts/bundle-budgets.json?"
 # The values that other scripts read too (the caps file, the base branch, the remote) are in kit-config.sh, next to this script.
-# Besides the scripts, the code-owners files and the pipeline, a change to a config that decides what a check sees needs the tag:
-# the set of 04-guards.md, point 22, and the same files as ci/CODEOWNERS.example.
-GUARDED_FILES=".gitattributes?,CODEOWNERS?,.github/CODEOWNERS?,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?,phpstan.neon?,phpstan-tests.neon?,phpstan.neon.dist?,phpstan-baseline.neon?,rector.php?,pint.json?,.prettierrc?,.prettierrc.json?,.prettierignore?,eslint.config.js?,eslint.config.mjs?,eslint-suppressions.json?,knip.json?,knip.jsonc?,.shellcheckrc?,.github/actionlint.yaml?,tsconfig.json?,phpunit.xml?,phpunit.xml.dist?,vite.config.ts?,vitest.config.ts?,vitest.config.mts?,baselines?,.gitleaksignore?,.gitleaks.toml?,composer.json?,package.json?"
+# Any change to these files needs the tag [ratchet: script]: the scripts, the code-owners files, the pipeline, and the configs
+# that decide what a check sees, where no row sees every weakening (04-guards.md, point 22).
+# The baselines (ANALYSER_BASELINE, LINT_BASELINE, KEYED_BASELINES, SECRET_SCAN_IGNORE), the manifests (AUDIT_MANIFEST,
+# JS_MANIFEST) and BUNDLE_BUDGETS are not listed: a change that only shrinks debt or bumps a dependency is free, and only a
+# change that can weaken a check needs a tag (tools/README.md, "What a run checks"). ci/CODEOWNERS.example lists both sets.
+GUARDED_FILES=".gitattributes?,CODEOWNERS?,.github/CODEOWNERS?,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/script-lint.sh?,scripts/release-gate.sh?,scripts/release-build.sh?,scripts/artifact-scan.sh?,scripts/alert-failure.sh?,scripts/ssr-selfcontained.mjs?,scripts/bundle-budget.mjs?,scripts/names-stable.mjs?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?,phpstan.neon?,phpstan-tests.neon?,phpstan.neon.dist?,rector.php?,pint.json?,.prettierrc?,.prettierrc.json?,.prettierignore?,eslint.config.js?,eslint.config.mjs?,knip.json?,knip.jsonc?,.shellcheckrc?,.github/actionlint.yaml?,tsconfig.json?,phpunit.xml?,phpunit.xml.dist?,vite.config.ts?,vitest.config.ts?,vitest.config.mts?,.gitleaks.toml?"
 # The rows that never go below 0 but still take an override at 0 (a reason that is itself a decision: a justified comment, a pinned
 # major, an abandoned package with no replacement, a dated advisory exception whose commit names the advisory, and the first measurement
 # of a cap that a host measures, such as cap-ci-duration-minutes, which the project adds here with that row: the commit that raises
@@ -145,7 +150,8 @@ def nodes($keys): reduce $keys[] as $k ([.]; if $k == "*" then map(select(type =
 | ($op | endswith("?")) as $optional
 | ($op | rtrimstr("?")) as $kind
 | nodes($keys) as $found
-| if ($found | length) == 0 and ($keys | index("*") | not) and ($optional | not) then "missing key " + $path
+| if $kind == "flat" then ($found[] | paths(type != "object" and type != "array") as $p | getpath($p) as $v | ($p | map(tostring) | join(" > ")) + "\t" + ($v | tojson))
+  elif ($found | length) == 0 and ($keys | index("*") | not) and ($optional | not) then "missing key " + $path
   elif $kind == "value" then (if all($found[]; type == "number" and . >= 0 and . == floor and . <= 9007199254740991) then ($found | add // 0 | floor | tostring) else error("not a whole number at " + $path) end)
   elif $kind == "count" then (if all($found[]; type == "object" or type == "array") then ($found | map(length) | add // 0) else error("not a list at " + $path) end)
   elif $kind == "leaves" then ($found | map([.. | select(type != "object" and type != "array")] | length) | add // 0)
@@ -173,7 +179,16 @@ for (const key of keys) {
 }
 const leaves = (value) => (isBranch(value) ? Object.values(value).reduce((sum, child) => sum + leaves(child), 0) : 1);
 const sum = (numbers) => numbers.reduce((total, number) => total + number, 0);
-if (found.length === 0 && !keys.includes("*") && !optional) {
+const flat = (value, at) => {
+    if (isBranch(value)) {
+        Object.entries(value).forEach(([key, child]) => flat(child, [...at, key]));
+    } else {
+        console.log(at.join(" > ") + "\t" + JSON.stringify(value));
+    }
+};
+if (kind === "flat") {
+    found.forEach((value) => flat(value, []));
+} else if (found.length === 0 && !keys.includes("*") && !optional) {
     console.log("missing key " + path);
 } else if (kind === "value") {
     found.every((value) => Number.isInteger(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER) || fail("not a whole number at " + path);
@@ -222,7 +237,21 @@ foreach ($keys as $key) {
 $leaves = function (mixed $value) use (&$leaves): int {
     return is_array($value) ? array_sum(array_map($leaves, $value)) : 1;
 };
-if ($found === [] && ! in_array('*', $keys, true) && ! $optional) {
+$flat = function (mixed $value, array $at) use (&$flat): void {
+    if (! is_array($value)) {
+        echo implode(' > ', $at), "\t", json_encode($value), "\n";
+
+        return;
+    }
+    foreach ($value as $key => $child) {
+        $flat($child, [...$at, $key]);
+    }
+};
+if ($kind === 'flat') {
+    foreach ($found as $value) {
+        $flat($value, []);
+    }
+} elseif ($found === [] && ! in_array('*', $keys, true) && ! $optional) {
     echo 'missing key ' . $path, "\n";
 } elseif ($kind === 'value') {
     foreach ($found as $value) {
@@ -1759,15 +1788,142 @@ overrides() {
 CHECKS_FAILED=0
 
 guarded() {
-    local label="$1" path="$2" allowed
-    allowed=$(overrides script "$path")
+    local label="$1" path="$2" tag="${3:-script}" allowed
+    allowed=$(overrides "$tag" "$path")
+    [ -n "$allowed" ] || [ "$tag" = "script" ] || allowed=$(overrides script "$path")
     if [ -n "$allowed" ]; then
         printf 'Script: %s, allowed\n%s\n' "$label" "$allowed"
     else
-        printf 'Script: %s. FAILS without [ratchet: script] <reason> in a commit that touches %s\n' "$label" "$path"
+        printf 'Script: %s. FAILS without [ratchet: %s] <reason> in a commit that touches %s\n' "$label" "$tag" "$path"
         printf '        (the first configuration of scripts that an earlier commit on the base copied needs the tag too: [ratchet: script] configure the installed scripts. Copy and configuration in one pull request need none.)\n'
         CHECKS_FAILED=1
     fi
+}
+
+# The files that are not in GUARDED_FILES because most changes to them tighten or are routine. Each function below prints what
+# in the head's version can weaken a check, and nothing for a change that cannot.
+
+# One line per entry of a list, "<entry><TAB><how often it may match>". A neon entry without a count may match any number.
+neon_entries() {
+    awk '
+    function add(t) {
+        if (t ~ /^count:[[:space:]]*[0-9]+[[:space:]]*(#.*)?$/) { sub(/^count:[[:space:]]*/, "", t); count = t + 0 } else if (t != "") key = key " " t
+    }
+    function flush() { if (open) print key "\t" (count == "" ? 1000000000 : count); open = 0 }
+    { sub(/\r$/, "") }
+    /^[[:space:]]*(#.*)?$/ { next }
+    { match($0, /^[[:space:]]*/); indent = RLENGTH; text = substr($0, indent + 1); gsub(/\t/, " ", text) }
+    open && indent > at { add(text); next }
+    { flush() }
+    text ~ /^-([[:space:]]|$)/ { open = 1; at = indent; key = ""; count = ""; sub(/^-[[:space:]]*/, "", text); add(text); next }
+    { print text "\t1" }
+    END { flush() }'
+}
+
+line_entries() {
+    awk '{ sub(/\r$/, "") } NF { print $0 "\t1" }'
+}
+
+# grown <base entries> <head entries>: every entry the head allows more often than the base does.
+grown() {
+    awk '
+    { parts = split($0, part, "\t"); key = substr($0, 1, length($0) - length(part[parts]) - 1) }
+    FILENAME == ARGV[1] { base[key] += part[parts]; next }
+    { head[key] += part[parts] }
+    END { for (key in head) if (head[key] > base[key]) print key }' "$1" "$2"
+}
+
+# A higher budget, a new or reworded exemption, a shared, deferred or forbidden entry that is gone, or another change to what is
+# measured. A budget for a new page and a lower budget are free.
+budgets_weakened() {
+    awk -F'\t' '
+    { split($1, part, " > "); top = part[1]; inbase = (FILENAME == ARGV[1]) }
+    top == "budgets" { if (inbase) budget[$1] = $2; else if (($1 in budget) && $2 + 0 > budget[$1] + 0) print $1; next }
+    top == "exempt" { if (inbase) exempt[$1] = $2; else if (!($1 in exempt) || exempt[$1] != $2) print $1; next }
+    top == "shared" || top == "deferred" || top == "forbidden" {
+        path = $1; gsub(/ > [0-9]+/, "", path)
+        if (inbase) need[path " " $2]++; else have[path " " $2]++
+        next
+    }
+    { if (inbase) was[$1 " " $2] = 1; else now[$1 " " $2] = 1 }
+    END {
+        for (key in need) if (have[key] < need[key]) print key " removed"
+        for (key in was) if (!(key in now)) print key
+        for (key in now) if (!(key in was)) print key
+    }' "$1" "$2"
+}
+
+# A manifest: everything but the runtime dependencies, the overrides (the row package-overrides) and the descriptive keys must stay as
+# it is, so a changed script entry or tool setting is seen. A version bump of any dependency is free; a development dependency that
+# is gone is not, because an analyser or linter extension can switch itself on by being installed.
+manifest_weakened() {
+    awk -F'\t' '
+    BEGIN {
+        split("require dependencies peerDependencies optionalDependencies require-dev devDependencies", list, " ")
+        for (i in list) maps[list[i]] = 1
+        split("overrides resolutions suggest version name description keywords license authors author homepage private type support funding repository bugs engines packageManager", list, " ")
+        for (i in list) free[list[i]] = 1
+    }
+    { split($1, part, " > "); top = part[1]; inbase = (FILENAME == ARGV[1]) }
+    top in maps {
+        if (inbase && (top == "require-dev" || top == "devDependencies")) tool[part[2]] = 1
+        if (!inbase) installed[part[2]] = 1
+        next
+    }
+    (top in free) || (top == "pnpm" && part[2] == "overrides") { next }
+    { if (inbase) was[$1 " = " $2] = $1; else now[$1 " = " $2] = $1 }
+    END {
+        for (name in tool) if (!(name in installed)) print "the development dependency " name " is gone"
+        for (key in was) if (!(key in now)) print was[key]
+        for (key in now) if (!(key in was)) print now[key]
+    }' "$1" "$2"
+}
+
+# weakening <kind> <tag> <path>: compare one file on the merge base and the head. A file that is new or gone is left to the rows.
+weakening() {
+    local kind="$1" tag="$2" path="$3" work found side revision
+    git cat-file -e "$BASE:$path" 2> /dev/null && git cat-file -e "$HEAD_SHA:$path" 2> /dev/null || return 0
+    ! git diff --quiet "$BASE" "$HEAD_SHA" -- "$path" || return 0
+    work=$(mktemp -d)
+    for side in base head; do
+        revision="$HEAD_SHA"
+        [ "$side" = "head" ] || revision="$BASE"
+        case "$kind" in
+            neon) git show "$revision:$path" | neon_entries > "$work/$side" ;;
+            lines) git show "$revision:$path" | line_entries > "$work/$side" ;;
+            comments) git show "$revision:$path" | { grep -v -E '^[[:space:]]*#' || [ $? -eq 1 ]; } | line_entries > "$work/$side" ;;
+            *) git show "$revision:$path" | json_count "flat ." > "$work/$side" ;;
+        esac || {
+            rm -rf "$work"
+            fail "cannot read $path on $side, so it cannot be checked for weakening"
+        }
+    done
+    case "$kind" in
+        budgets) found=$(budgets_weakened "$work/base" "$work/head") ;;
+        manifest) found=$(manifest_weakened "$work/base" "$work/head") ;;
+        *) found=$(grown "$work/base" "$work/head") ;;
+    esac
+    rm -rf "$work"
+    [ -n "$found" ] || return 0
+    case "$kind" in
+        budgets | manifest) guarded "$path can weaken a check" "$path" "$tag" ;;
+        *) guarded "$path has a new or widened entry" "$path" "$tag" ;;
+    esac
+    printf '%s\n' "$found" | LC_ALL=C sort -u | awk 'NR <= 5 { print "        " substr($0, 1, 160) }'
+}
+
+# weakenings <kind> <tag> <comma list of files or folders>
+weakenings() {
+    local kind="$1" tag="$2" item file
+    local -a items=()
+    IFS=, read -ra items <<< "$3"
+    for item in ${items[@]+"${items[@]}"}; do
+        item="${item%\?}"
+        [ -n "$item" ] || continue
+        while IFS= read -r file; do
+            [ -z "$file" ] || weakening "$kind" "$tag" "$file"
+        done <<< "$(git -c core.quotePath=false ls-tree -r --name-only "$HEAD_SHA" -- "$item")"
+    done
 }
 
 script_checks() {
@@ -1783,6 +1939,12 @@ script_checks() {
         git cat-file -e "$BASE:$path" 2> /dev/null || continue
         git diff --quiet "$BASE" "$HEAD_SHA" -- "$path" || guarded "$path changed" "$path"
     done
+    weakenings neon analyser-baseline "$ANALYSER_BASELINE"
+    weakenings json lint-baseline "$LINT_BASELINE"
+    weakenings lines type-baseline "$KEYED_BASELINES"
+    weakenings comments secret-scan-ignores "$SECRET_SCAN_IGNORE"
+    weakenings manifest script "$AUDIT_MANIFEST,$JS_MANIFEST"
+    weakenings budgets script "$BUNDLE_BUDGETS"
 }
 
 if [ "$MODE" = "--guard" ]; then

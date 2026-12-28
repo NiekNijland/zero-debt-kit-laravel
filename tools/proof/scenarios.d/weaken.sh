@@ -205,7 +205,7 @@ edit package.json 's/vitest run/vitest run --coverage/'
 commit "PROJ-6 chore: a manifest change
 
 [ratchet: script] run coverage"
-check_php WK52 "with the tag the manifest change passes" 0 'Script: package\.json changed, allowed' ratchets
+check_php WK52 "with the tag the manifest change passes" 0 'Script: package\.json can weaken a check, allowed' ratchets
 
 # wk_guard_set: every literal guarded config of GUARDED_FILES has a rule in ci/CODEOWNERS.example
 wk_guard_set() {
@@ -213,6 +213,10 @@ wk_guard_set() {
     for path in $(sed -n 's/^GUARDED_FILES="\(.*\)"$/\1/p' "$KIT/tools/ci-ratchets.sh" | tr ',' ' '); do
         path="${path%\?}"
         case "$path" in scripts/* | docs/*) continue ;; esac
+        grep -q -E -e "^/$(printf '%s' "$path" | sed 's/[.]/\\./g')/? <owner>\$" "$KIT/ci/CODEOWNERS.example" || { echo "no code-owner rule for $path"; missing=1; }
+    done
+    # The files that need no tag to shrink keep a human reader.
+    for path in phpstan-baseline.neon eslint-suppressions.json baselines .gitleaksignore composer.json package.json; do
         grep -q -E -e "^/$(printf '%s' "$path" | sed 's/[.]/\\./g')/? <owner>\$" "$KIT/ci/CODEOWNERS.example" || { echo "no code-owner rule for $path"; missing=1; }
     done
     [ "$missing" -eq 0 ] && echo "every guarded file has a code owner"
@@ -244,5 +248,100 @@ commit "PROJ-6 chore: take the new rows
 
 [ratchet: script] add the rows"
 check_php WK55 "the pull request that adds the rows passes: each is a new row, counted and not compared" 0 '^package-overrides +down +1 +1 +\+0 +new row' ratchets
+
+# ---------------------------------------------------------------- what needs no tag, and what a tag is still needed for
+# sh_files <neon> <suppressions> <keyed> <gitleaksignore> <package.json> <composer.json> <budgets>
+sh_files() {
+    mkdir -p baselines
+    printf 'parameters:\n    ignoreErrors:\n%b' "$1" > phpstan-baseline.neon
+    printf '%s\n' "$2" > eslint-suppressions.json
+    printf '%b' "$3" > baselines/types.txt
+    printf '%b' "$4" > .gitleaksignore
+    printf '%s\n' "$5" > package.json
+    printf '%s\n' "$6" > composer.json
+    printf '%s\n' "$7" > scripts/bundle-budgets.json
+}
+SH_A='        -\n            message: "#a#"\n            count: 2\n            path: app/A.php\n'
+SH_B='        -\n            message: "#b#"\n            count: 1\n            path: app/B.php\n'
+SH_C='        -\n            message: "#c#"\n            count: 1\n            path: app/C.php\n'
+SH_SUP='{"a.ts": {"no-any": {"count": 2}}, "b.ts": {"no-any": {"count": 1}}}'
+SH_PKG='{"private": true, "scripts": {"test": "vitest run"}, "dependencies": {"a": "1.0.0"}, "devDependencies": {"lint": "1.0.0"}}'
+SH_COM='{"config": {"audit": {"ignore": []}}, "require": {"x/y": "^1"}, "require-dev": {"x/strict": "^1"}, "scripts": {"test": ["pest", "pest --group=arch"]}}'
+SH_BUD='{"build": "public/build", "pages": {"folder": "p", "match": "x"}, "budgets": {"p/a": 100}, "exempt": {}, "deferred": ["chart"], "forbidden": []}'
+sh_base() {
+    sh_files "$SH_A$SH_B" "$SH_SUP" 'a.ts: x\nb.ts: y\n' '# note\none\ntwo\n' "$SH_PKG" "$SH_COM" "$SH_BUD"
+}
+wk_fixture shrink
+sh_base
+wk_base "PROJ-6 chore: baselines, manifests and budgets"
+
+# sh_case <branch> <id> <scenario> <expected exit> <expected text> <command that edits the files>
+sh_case() {
+    local name="$1" id="$2" scenario="$3" want="$4" text="$5"
+    shift 5
+    branch "$name"
+    "$@"
+    commit "PROJ-6 chore: edit"
+    check_php "$id" "$scenario" "$want" "$text" ratchets
+}
+sh_shrink() {
+    sh_files '        -\n            message: "#a#"\n            count: 1\n            path: app/A.php\n' \
+        '{"a.ts": {"no-any": {"count": 1}}}' 'a.ts: x\n' 'one\n' \
+        '{"private": true, "scripts": {"test": "vitest run"}, "dependencies": {"a": "2.0.0", "b": "1.0.0"}, "devDependencies": {"lint": "3.0.0"}}' \
+        '{"config": {"audit": {"ignore": []}}, "require": {"x/y": "^2"}, "require-dev": {"x/strict": "^2"}, "scripts": {"test": ["pest", "pest --group=arch"]}}' \
+        '{"build": "public/build", "pages": {"folder": "p", "match": "x"}, "budgets": {"p/a": 90, "p/b": 500}, "exempt": {}, "deferred": ["vendor", "chart"], "forbidden": []}'
+}
+sh_case sh01 SH01 "shrunk baselines, bumped dependencies, a lower and a new budget need no tag" 0 '^lint-baseline +down +3 +1 +-2 +ok' sh_shrink
+sh_swap_neon() { printf 'parameters:\n    ignoreErrors:\n%b' "$SH_A$SH_C" > phpstan-baseline.neon; }
+sh_case sh02 SH02 "analyser baseline: one entry swapped for another, the same count, fails" fail 'phpstan-baseline\.neon has a new or widened entry\. FAILS without \[ratchet: analyser-baseline\]' sh_swap_neon
+sh_widen() { edit phpstan-baseline.neon '/count: 1/d'; }
+sh_case sh03 SH03 "analyser baseline: an entry that loses its count may match any number, so it fails" fail 'phpstan-baseline\.neon has a new or widened entry' sh_widen
+sh_swap_lint() { printf '%s\n' '{"a.ts": {"no-any": {"count": 2}}, "c.ts": {"no-any": {"count": 1}}}' > eslint-suppressions.json; }
+sh_case sh04 SH04 "lint suppressions: a count moved to another file fails" fail 'eslint-suppressions\.json has a new or widened entry\. FAILS without \[ratchet: lint-baseline\]' sh_swap_lint
+sh_swap_keyed() { printf 'a.ts: x\nc.ts: z\n' > baselines/types.txt; }
+sh_case sh05 SH05 "keyed baseline: one finding swapped for another fails" fail 'baselines/types\.txt has a new or widened entry\. FAILS without \[ratchet: type-baseline\]' sh_swap_keyed
+sh_swap_ignore() { printf '# note\none\nthree\n' > .gitleaksignore; }
+sh_case sh06 SH06 "secret-scan ignores: one fingerprint swapped for another fails" fail '\.gitleaksignore has a new or widened entry' sh_swap_ignore
+sh_skip_group() { edit package.json 's/vitest run/vitest run --project unit/'; }
+sh_case sh07 SH07 "package.json: a test script that runs less fails, no row sees it" fail 'package\.json can weaken a check\. FAILS without \[ratchet: script\]' sh_skip_group
+sh_drop_command() { edit composer.json 's/, "pest --group=arch"//'; }
+sh_case sh08 SH08 "composer.json: a command dropped from a script fails" fail 'composer\.json can weaken a check' sh_drop_command
+sh_drop_tool() { edit composer.json 's/"x\/strict": "\^1"//'; }
+sh_case sh09 SH09 "composer.json: a development dependency that is gone fails" fail 'the development dependency x/strict is gone' sh_drop_tool
+sh_hook() { edit package.json 's/"test": "vitest run"/"test": "vitest run", "pretest": "rm tests"/'; }
+sh_case sh10 SH10 "package.json: a new script hook fails" fail 'package\.json can weaken a check' sh_hook
+sh_budget_up() { edit scripts/bundle-budgets.json 's/"p\/a": 100/"p\/a": 101/'; }
+sh_case sh11 SH11 "bundle budgets: a higher budget fails" fail 'bundle-budgets\.json can weaken a check' sh_budget_up
+sh_exempt() { edit scripts/bundle-budgets.json 's/"exempt": \{\}/"exempt": {"p\/a": "later"}/'; }
+sh_case sh12 SH12 "bundle budgets: a new exemption fails" fail 'exempt > p/a' sh_exempt
+sh_undefer() { edit scripts/bundle-budgets.json 's/\["chart"\]/[]/'; }
+sh_case sh13 SH13 "bundle budgets: a deferred chunk taken off the list fails" fail 'deferred "chart" removed' sh_undefer
+branch sh14
+sh_swap_neon
+sh_swap_lint
+sh_budget_up
+commit "PROJ-6 chore: edit
+
+[ratchet: analyser-baseline] the file moved
+[ratchet: lint-baseline] the file moved
+[ratchet: script] the page grew"
+check_php SH14 "the row's own tag allows a new baseline entry, the script tag a higher budget" 0 'bundle-budgets\.json can weaken a check, allowed' ratchets
+for tool in jq node php; do
+    branch "sh15-$tool"
+    sh_swap_lint
+    sh_skip_group
+    commit "PROJ-6 chore: edit"
+    if command -v "$tool" > /dev/null 2>&1; then
+        check_php "SH15-$tool" "the same two failures with $tool as the JSON reader" fail 'package\.json can weaken a check' env RATCHET_JSON_TOOL="$tool" CHECK_BASE=main "$SHELL_BIN" scripts/ci-ratchets.sh
+    fi
+done
+git checkout -q -f main
+git clean -q -fd
+cp "$KIT/tools/script-lint.sh" scripts/
+wk_base "PROJ-6 chore: script-lint"
+branch sh16b
+edit scripts/script-lint.sh 's/^SHELL_SEVERITY=.*$/SHELL_SEVERITY="error"/'
+commit "PROJ-6 chore: less lint"
+check_php SH16 "a change to one of the new scripts needs the script tag" fail 'Script: scripts/script-lint\.sh changed\. FAILS' ratchets
 
 ROOT="$WK_SAVED_ROOT"

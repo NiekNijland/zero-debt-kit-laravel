@@ -36,6 +36,8 @@ The Pest `arch()` rules are `tests/Unit/Arch*Test.php`, `ActionNamingArchitectur
 | `scripts/checks.sh`, `kit-config.sh`, `ci-ratchets.sh`, `debt-dashboard.sh`, `debt-caps.json`, `keyed-baseline.sh`, `audit-gate.sh`, `audit-exceptions.json`, `ci-commit-messages.sh`, `ci-parallel.sh`, `prepush.sh`, `init.sh`, `coverage-floor.txt`, `mutation.sh`, `mutation-floor.txt` | the kit's scripts with the project's config block; never copy them from here when `tools/` has the newer body: run `tools/doctor.sh` |
 | `.github/workflows/kit-checks.yml`, `kit-sync.yml`, `kit-canary.yml`, `.github/CODEOWNERS`, `.github/pull_request_template.md`, `.zero-debt-kit-version`, `docs/kit-sync.md`, `renovate.json` | the pipeline in its runner form, the sync and the canary, the code owners, the pin |
 
+The starter's commit above is older than these, so take them from the kit, not from the starter: `tools/script-lint.sh` (the task `Script lint`, with `bash scripts/script-lint.sh --init` once), `ci/release-build.sh` with its `release-build` job (a required check) and `tools/artifact-scan.sh`, `tools/ssr-selfcontained.mjs`, `tools/bundle-budget.mjs`, `tools/bundle-budgets.json`, `tools/names-stable.mjs`, `tools/release-gate.sh` with `ci/github-actions-release.yml`, and `tools/alert-failure.sh` with `ci/github-actions-alert.yml`. All scripts go to `scripts/`.
+
 ## Documents
 
 | Path | For |

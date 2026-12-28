@@ -27,7 +27,9 @@ Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `do
 - The guards named here as starter files (`CacheAllowlistGuard`, `CacheKeyVersionGuard`, `QueueTimeoutChainGuard`, `QueuePayloadGuard`, `HttpTimeoutGuard`, `EnvExampleGuard`, `TranslationParityGuard`, the guest-route coverage test) are built in the starter; rows without a worked example say so.
 
 ### Changed
-- `GUARDED_FILES` and `ci/CODEOWNERS.example` cover the configs that decide what a check sees, the baselines and the manifests: changing one now needs `[ratchet: script] <reason>`. A project that set its own `GUARDED_FILES` adds them by hand.
+- `GUARDED_FILES` covers the configs that decide what a check sees and the new scripts: changing one now needs `[ratchet: script] <reason>`. A project that set its own `GUARDED_FILES` adds them by hand.
+- Baselines, the package manifests and the bundle budgets are not guarded files, so that a tag stays rare enough to be read: a shrunk baseline, a dependency bump and a lower or new budget are free. `ci-ratchets.sh` compares them entry by entry and fails only what can weaken a check: a new or widened baseline entry (also a swap that leaves a row's count unchanged), a changed manifest script or tool setting, a removed development dependency, a raised budget or new exemption. New config key `BUNDLE_BUDGETS`. `ci/CODEOWNERS.example` still names all of these.
+- `UNCOUNTED_PATHS` names the three `.mjs` tools in `scripts/`. A project that set its own value adds them.
 - The new `max` rows are in `OVERRIDE_AT_ZERO`.
 - `--head` says on standard error that it compares nothing.
 - `ci/checks.sh` has the task `Script lint`; `keyed-baseline.sh` has the format `lint`; `doctor.sh` compares the new scripts; the CI image example holds `shellcheck`. A project that upgrades adds `script-lint.sh`, installs `shellcheck` and `actionlint`, writes the baseline once with `bash scripts/script-lint.sh --init`, and requires the check `release-build`.
