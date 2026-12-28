@@ -8,6 +8,14 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 
 ## [Unreleased]
 
+### Added
+- Catalog, backend: deploy-safe caching (`serializable_classes`, a version and shape fingerprint per key), the order job timeout < worker timeout < `retry_after`, `uniqueFor` on unique jobs, stored payloads of queued classes that the head can still read, explicit HTTP timeouts, `.env.example` in both directions, a list of the guest routes that change something, `strcmp` read by its sign.
+- Catalog, frontend: one helper for lazy chunks, a time limit, fallback and count for server rendering, no release id in built assets, bundle budgets.
+- Catalog, tests and CI: runner strictness with the block in `templates/tool-configs.md`, a test run independent of the local `.env`, a block for document databases, `explain` tests for hot queries, start what you ship, smoke on the new release before it takes traffic, an artifact scan with a self-test that runs the scan, shell and workflow lint, a release gate for hosts without branch protection, an alert for a run nobody watches, translation placeholders and plurals.
+- `04-guards.md` C4: the optional reuse of a verified tree; the code-owners rule covers the configs that decide what a check sees.
+- `10-hazards.md`: "Reading real data and printing", "Queues, logs and deploys", "Small traps", and that a report mode is not a pass. `07-process.md`, `08-builder-rules.md` and `09-reviewer-brief.md`: check and merge are two commands, a bug is reproduced before it is fixed, a green signal nearby is no proof.
+- The guards named here as starter files (`CacheAllowlistGuard`, `CacheKeyVersionGuard`, `QueueTimeoutChainGuard`, `QueuePayloadGuard`, `HttpTimeoutGuard`, `EnvExampleGuard`, `TranslationParityGuard`, the guest-route coverage test) are built in the starter; rows without a worked example say so.
+
 - `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
 
 ## [0.14.0] - 2026-12-09
