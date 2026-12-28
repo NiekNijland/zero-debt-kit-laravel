@@ -312,7 +312,21 @@ beStrictAboutTestsThatDoNotTestAnything="true"
 beStrictAboutOutputDuringTests="true"
 ```
 
-The names are those of PHPUnit 10.5 and later; the set differs a little between versions, so check each against `vendor/phpunit/phpunit/phpunit.xsd`. The `<source>` element names the project's own folders, which is what a deprecation is judged against. An attribute that is switched off is a counted exception like a lint rule that is off.
+Check each name against `vendor/phpunit/phpunit/phpunit.xsd` of the installed version. The `<source>` element names the project's own folders, which is what a deprecation is judged against. An attribute that is switched off is a counted exception like a lint rule that is off.
+
+For Vitest, in `vitest.config.ts`:
+
+```ts
+envDir: false,
+test: {
+    allowOnly: false,
+    passWithNoTests: false,
+    expect: { requireAssertions: true },
+    restoreMocks: true,
+    unstubEnvs: true,
+    unstubGlobals: true,
+},
+```
 
 ## Dependency bot (`renovate.json`, or `.github/dependabot.yml`)
 

@@ -54,8 +54,8 @@ These hold for every one-off command, also a read-only one.
 
 ## Queues, logs and deploys
 
-- **A framework upgrade without the matching version of the queue dashboard package** can crash every worker while the site answers 200. The two are updated together, and the smoke suite's one write queues a job that a real worker processes (`catalog/tests-database-ci-docs.md`, "Smoke suite").
-- **A process supervisor that restarts its own service can leave the old workers running**, with old code and no owner. After a handover, look for worker processes of the old release several times, not once: a graceful stop takes a while, so both sets exist for a short time on a healthy deploy too.
+- **A queue dashboard package extends the framework's queue classes**, and its version constraint allows many framework releases, so the package manager can install a pair that fails only when a worker runs, while the site still answers 200. Update the two together, and let the smoke suite queue one job that a real worker processes (`catalog/tests-database-ci-docs.md`, "Smoke suite").
+- **A process supervisor signals the process it started, not that process's children**, unless it is told to signal the whole group (Supervisor: `stopasgroup` and `killasgroup`, both off by default), so workers can survive a restart with old code and no owner. Its stop wait (`stopwaitsecs`) is longer than the longest job, or it kills the job. After a handover, look for worker processes of the old release several times, not once: a graceful stop takes a while, so both sets exist for a short time on a healthy deploy too.
 - **Context-carrying log lines fill a disk**: `['exception' => $e]` writes the whole trace, and an expected error that happens often writes it often. Every log channel has a retention period and something that prunes it, and an expected error is not logged at that level.
 - **Noise uses up the error tracker's quota**, and after that the real error is not recorded. Report only what someone will act on, give each environment its own quota or project, and alert when events are dropped.
 
