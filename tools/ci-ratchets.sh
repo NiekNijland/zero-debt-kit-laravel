@@ -69,7 +69,7 @@ formatter-rules                        min  grep   @FORMATTER_CONFIG  @FORMATTER
 advisory-block                         min  grep   @AUDIT_MANIFEST  "roave/security-advisories"[[:space:]]*:[[:space:]]*"dev-latest"
 audit-ignore                           max  json   @AUDIT_MANIFEST  count? config.audit.ignore
 audit-exceptions                       max  json   @AUDIT_EXCEPTIONS  count? exceptions
-test-skip                              max  grep   @TEST_SKIP_PATHS,:(exclude)*.md  [})]->(skip[A-Za-z]*|todo)\(|^[[:space:]]*->(skip[A-Za-z]*|todo)\(|(^|[^A-Za-z0-9_>:$\\])todo\(|markTest(Skipped|Incomplete)\(|#\[Requires|@requires[[:space:]]
+test-skip                              max  grep   @TEST_SKIP_PATHS,:(exclude)*.md  [})]->(skipOn[A-Za-z]+|skipLocally|onlyOn[A-Za-z]+|todo)\(|^[[:space:]]*->(skipOn[A-Za-z]+|skipLocally|onlyOn[A-Za-z]+|todo)\(|([})]|^[[:space:]]*)->skip\([[:space:]]*([)]|["'A-Za-z_\\!]|\$[A-Za-z0-9_>-]*[[:space:]]*,|$)|(^|[^A-Za-z0-9_>:$\\])todo\(|markTest(Skipped|Incomplete)\(|#\[Requires|@requires[[:space:]]
 test-doubles                           max  grep   @TEST_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_])(Mockery|m)::(mock|spy|namedMock|instanceMock)[[:space:]]*\(|[A-Za-z]::(shouldReceive|shouldHaveReceived|partialMock|spy)\(|(^|[^\\])\$this->(mock|spy|partialMock)\(|test\(\)->(mock|spy|partialMock)\(|(^|[^A-Za-z0-9_>:$\\])\\?(mock|spy)[[:space:]]*\(|(create(Configured|Partial)?(Mock|Stub)[A-Za-z]*|createTestProxy|getMock[A-Za-z]*|prophesize)\(
 event-fake-all                         max  grep   @TEST_PATHS,:(exclude)*.md  Event::fake(For)?\([[:space:]]*(\[[[:space:]]*\])?[[:space:]]*(\)|$)
 lint-disable                           max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  eslint-disable|oxlint-disable|biome-ignore|deno-lint-ignore|istanbul ignore|v8 ignore|c8 ignore|/\*[[:space:]]*eslint[[:space:]]
@@ -78,7 +78,7 @@ lint-config-ignores                    max  block  @LINT_CONFIG  (?:ignores:\s*|
 lint-baseline                          max  json   @LINT_BASELINE  value *.*.count
 type-baseline                          max  grep   @KEYED_BASELINES  ^.
 ts-suppressions                        max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  @ts-(expect-error|ignore|nocheck)
-frontend-test-skip                     max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_$.:>]|[^:]:|[^-]>)(((it|test|describe)(\.(concurrent|sequential|describe|parallel|serial))*\.(skip|todo|only|skipIf|runIf|fails|fixme)[(.])|((x|f)(it|test|describe)[(]))
+frontend-test-skip                     max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_$.:>]|[^:]:|[^-]>)(((it|test|describe)(\.(concurrent|sequential|describe|parallel|serial))*\.(skip|todo|only|skipIf|runIf|fails|fixme)[(.])|((x|f)(it|test|describe)[(][[:space:]]*["'`]))
 comments                               max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[][[:space:];{}(),])//|(^[[:space:]]*|[;{}(),][[:space:]]+)#([[:space:]]|$)|(^|[][[:space:];{}(),])/\*([^*]|\*[[:space:]]+[^@[:space:]*/])|(^|[][[:space:];{}(),])/\*[[:space:]]*$|^[[:space:]]*\*[[:space:]]+[^@[:space:]*]|<!--|\{\{--
 todo                                   max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_])(TODO|FIXME|HACK|XXX)([^A-Za-z0-9_]|$)|@todo
 ci-skipped-steps                       max  grep   @CI_FILES  \|\|[[:space:]]*(true|:|exit[[:space:]]+0|command[[:space:]]+true|/(usr/)?bin/true|[({][[:space:]]*(true|:|exit[[:space:]]+0))([^A-Za-z0-9_]|$)|;[[:space:]]*(exit[[:space:]]+0|true)([^A-Za-z0-9_]|$)|set[[:space:]]+\+e([^A-Za-z0-9_]|$)|continue-on-erro[r]:[[:space:]]*[^f"'[:space:]]|allow_failur[e]:[[:space:]]*([^f[:space:]]|$)
@@ -364,7 +364,12 @@ try {
                 }
                 $before = $tokens[significant($tokens, $i, -1)] ?? null;
                 $after = significant($tokens, $i, 1);
-                if ($kind === 'const' && is_array($before) && $before[0] === T_CONST && ($tokens[$after] ?? null) === '=') {
+                $declares = significant($tokens, $i, -1);
+                while (isset($tokens[$declares]) && (in_array(is_array($tokens[$declares]) ? $tokens[$declares][1] : $tokens[$declares], ['?', '|', '&', '(', ')'], true)
+                    || (is_array($tokens[$declares]) && in_array(token_name($tokens[$declares][0]), ['T_ARRAY', 'T_CALLABLE', 'T_STATIC', 'T_STRING', 'T_NAME_QUALIFIED', 'T_NAME_FULLY_QUALIFIED'], true)))) {
+                    $declares = significant($tokens, $declares, -1);
+                }
+                if ($kind === 'const' && is_array($tokens[$declares] ?? null) && $tokens[$declares][0] === T_CONST && ($tokens[$after] ?? null) === '=') {
                     [$expression] = collect($tokens, $after + 1, ';');
                     $total += leaves(evaluate($expression));
                     $seen[$token[1]] = true;
@@ -476,7 +481,7 @@ count() {
             continue
         fi
         named=1
-        if git cat-file -e "$revision:${path%\?}" 2> /dev/null; then
+        if [ "${path%\?}" = "." ] || git cat-file -e "$revision:${path%\?}" 2> /dev/null; then
             present+=("${path%\?}")
         elif [ "${path%\?}" = "$path" ]; then
             echo "missing ${path}" >&2
@@ -520,7 +525,8 @@ count() {
             ;;
         number)
             for path in "${present[@]}"; do
-                result=$(git show "$revision:$path" | { grep -o -E -e "$spec" || [ $? -eq 1 ]; } | awk 'NR == 1' | sed -E "s${SEPARATOR}^.*${spec}.*\$${SEPARATOR}\\1${SEPARATOR}") || return 2
+                # 20_000 is 20000: the separators of a number literal go before the expression reads the file.
+                result=$(git show "$revision:$path" | sed -E -e ':digits' -e 's/(^|[^A-Za-z0-9_])([0-9]+)_([0-9])/\1\2\3/' -e 't digits' | { grep -o -E -e "$spec" || [ $? -eq 1 ]; } | awk 'NR == 1' | sed -E "s${SEPARATOR}^.*${spec}.*\$${SEPARATOR}\\1${SEPARATOR}") || return 2
                 [[ "$result" =~ ^[0-9]+$ ]] || {
                     echo "missing number in $path" >&2
                     return 3
@@ -612,12 +618,15 @@ resolve_spec() {
     printf '%s' "$spec"
 }
 
+# The line that opens a table: "cat <<'TABLE'" here, "read -r -d '' RATCHETS <<'TABLE'" in an older script.
+TABLE_START="^[[:space:]]*(cat|read)[[:space:]].*<<-?[[:space:]]*['\"]?TABLE['\"]?([[:space:]]|\$)"
+
 table_of() {
-    awk "/^    cat <<'TABLE'\$/ { inside = 1; next } /^TABLE\$/ { inside = 0 } inside && NF"
+    awk -v start="$TABLE_START" '$0 ~ start { inside = 1; next } /^TABLE$/ { inside = 0 } inside && NF && !/^[[:space:]]*#/'
 }
 
 without_table() {
-    awk "/^    cat <<'TABLE'\$/ { inside = 1; print; next } /^TABLE\$/ { inside = 0 } !inside"
+    awk -v start="$TABLE_START" '$0 ~ start { inside = 1; print; next } /^TABLE$/ { inside = 0 } !inside'
 }
 
 uncovered() {
@@ -633,7 +642,7 @@ uncovered() {
             dot = match($0, /\.[^.\/]+$/)
             if (!dot || !(substr($0, dot + 1) in wanted)) next
             for (i = 1; i <= total; i++) {
-                if (roots[i] != "" && ($0 == roots[i] || index($0, roots[i] "/") == 1)) next
+                if (roots[i] != "" && (roots[i] == "." || $0 == roots[i] || index($0, roots[i] "/") == 1)) next
             }
             print
         }'
@@ -1031,6 +1040,28 @@ ci-skipped-steps 1 npm test ~OR~ :;
 ci-skipped-steps 1 npm test ~OR~ /bin/true;
 ci-skipped-steps 1 npm test ~OR~ ( exit 0 )
 ci-skipped-steps 1     allow_failur~E~:
+test-skip 1 })->skipOnCi();
+test-skip 1     ->skipOnWindows();
+test-skip 1 })->skipLocally();
+test-skip 1     ->skipLocally('slow');
+test-skip 1 })->onlyOnLinux();
+test-skip 1     ->onlyOnMac();
+test-skip 1 })->skip();
+test-skip 1     ->skip();
+test-skip 1 })->skip($isWindows, 'no posix');
+test-skip 1 })->skip(
+test-skip 1 })->skip(fn () => true);
+test-skip 1 })->skip(! extension_loaded('gd'), 'no gd');
+test-skip 1 })->skip("later");
+test-skip 0 $rows = User::query()->skip(10)->take(5)->get();
+test-skip 0         ->skip($this->offset)
+test-skip 0         ->skip($page * $perPage)
+test-skip 0 $items = collect($rows)->skipWhile(fn ($row) => $row === null);
+test-skip 0 $items = collect($rows)->skipUntil(1);
+frontend-test-skip 1 fit("x", () => {
+frontend-test-skip 1 xit(`x ${y}`, () => {
+frontend-test-skip 0     public function fit(int $width): int
+frontend-test-skip 0 map.current?.zoom(); fit(bounds);
 CASES
 }
 
@@ -1285,7 +1316,8 @@ selftest() {
                     ;;
             esac
             mkdir -p "$(dirname "$excl_target")"
-            printf '%s\n' "$excl_text" > "$excl_target"
+            # Appended: another row may exclude the same file, and each must find its own spelling there.
+            printf '%s\n' "$excl_text" >> "$excl_target"
             excl_rows+=("$row")
             excl_places+=("$excl_target|$excl_item")
             excl_specs+=("$spec")
@@ -1383,6 +1415,7 @@ cd "$(git rev-parse --show-toplevel)"
 check_config_values || exit 64
 
 if [ "$MODE" = "--head" ]; then
+    echo "Ratchets: --head only prints the counts; it compares nothing and passes nothing." >&2
     STATUS=0
     LAST_REASON=""
     while read -r name direction method paths spec; do
@@ -1494,11 +1527,20 @@ fi
 
 BASE_TABLE=""
 BASE_CONFIG=""
+# A base table in an older form may use methods and expressions this script cannot count.
+BASE_OLDER=0
 if [ -n "$BASE_SELF" ]; then
+    git show "$BASE:$BASE_SELF" | grep "^    cat <<'TABLE'\$" > /dev/null || BASE_OLDER=1
     BASE_TABLE=$(git show "$BASE:$BASE_SELF" | table_of)
+    base_shared="$(dirname "$BASE_SELF")/kit-config.sh"
     BASE_CONFIG=$(
         git show "$BASE:$BASE_SELF" | config_of
-        git show "$BASE:$(dirname "$BASE_SELF")/kit-config.sh" 2> /dev/null | config_of
+        # A base without kit-config.sh reads the head's values of the shared keys its own block lacks.
+        if git cat-file -e "$BASE:$base_shared" 2> /dev/null; then
+            git show "$BASE:$base_shared" | config_of
+        else
+            config_of < "$SHARED_CONFIG"
+        fi
     )
 fi
 
@@ -1608,6 +1650,11 @@ while read -r name direction method paths spec; do
         before="$after"
     else
         before=$(count "$BASE" "$base_method" "$base_spec" ${base_files[@]+"${base_files[@]}"} 2> "$ERRORS") || status=$?
+        if [ "$status" -ne 0 ] && [ "$status" -ne 4 ] && [ "$BASE_OLDER" -eq 1 ] && [ "$redefined" -eq 1 ]; then
+            # The row is already a redefinition, which takes its own tag: compare the two trees with the head's definition.
+            status=0
+            before=$(count "$BASE" "$method" "$spec" ${files[@]+"${files[@]}"} 2> "$ERRORS") || status=$?
+        fi
     fi
     [ "$status" -ne 4 ] || fail "$name: $(cat "$ERRORS")"
     [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || [ "$added" -eq 1 ] || fail "cannot count $name at the merge base: $(cat "$ERRORS")"
@@ -1671,11 +1718,15 @@ while read -r name direction method paths spec; do
     status=0
     before=$(count "$BASE" "$method" "$spec" ${files[@]+"${files[@]}"} 2> "$ERRORS") || status=$?
     [ "$status" -ne 4 ] || fail "removed row $name: $(cat "$ERRORS")"
-    [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || fail "cannot count the removed row $name at the merge base: $(cat "$ERRORS")"
-    [ "$status" -eq 0 ] || before=0
+    if [ "$status" -ne 0 ] && [ "$BASE_OLDER" -eq 1 ]; then
+        before="?"
+    else
+        [ "$status" -eq 0 ] || [ "$status" -eq 3 ] || fail "cannot count the removed row $name at the merge base: $(cat "$ERRORS")"
+        [ "$status" -eq 0 ] || before=0
+    fi
 
     allowed=""
-    if [ "$direction" = "max" ] && [ "$before" -eq 0 ]; then
+    if [ "$direction" = "max" ] && [ "$before" = 0 ]; then
         result="removed at 0"
     else
         allowed=$(overrides "$name" "$SELF")

@@ -75,7 +75,7 @@ You do not need the program to get a counter that cannot grow and a few guards t
 
    They share the helpers `tests/Support/Narrow.php`, `tests/Support/RecursiveFiles.php` and `tests/Support/SourceSandbox.php`; the size guard also reads source through `tests/Support/Architecture/PhpFileInspector.php`, `PhpSource.php` and `PhpCallReader.php`. The shape of every guard (a detector class, a thin test with failing examples, passing examples and one case over the real tree) is `04-guards.md` C1.
 
-The scripts are covered by a proof suite of more than 600 scenarios, and `ci-ratchets.sh --self-test` runs 382 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
+The scripts are covered by a proof suite of more than 600 scenarios, and `ci-ratchets.sh --self-test` runs 404 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
 
 ## Every guard
 
@@ -144,7 +144,7 @@ One mechanism per kind of rule (`04-guards.md` C1 and the tables of `catalog/`).
 
 ## Every ratchet
 
-A ratchet row is a name, a direction and a method that counts something in the tree. `tools/ci-ratchets.sh` counts every row at the merge base (with the base's own definition) and at the head. A `max` row may only go down, a `min` row only up. A wrong-way move fails unless a commit that touches the row's files carries `[ratchet: <name>] <reason>`; a `max` row at 0 takes no override, except the rows named in `OVERRIDE_AT_ZERO` of the script (default `comments,cap-dependencies-majors-behind,cap-dependencies-abandoned,audit-exceptions`). A row that is new in a pull request passes, which is how a guard arrives with its counted list. The start set below, 23 names plus one `cap-<key>` row per key of the caps file, is the same in every project (`04-guards.md` C2, `tools/README.md`, "The rows that ship"); `--self-test` runs 382 cases that prove every regex row counts the spellings it must and ignores the near misses.
+A ratchet row is a name, a direction and a method that counts something in the tree. `tools/ci-ratchets.sh` counts every row at the merge base (with the base's own definition) and at the head. A `max` row may only go down, a `min` row only up. A wrong-way move fails unless a commit that touches the row's files carries `[ratchet: <name>] <reason>`; a `max` row at 0 takes no override, except the rows named in `OVERRIDE_AT_ZERO` of the script (default `comments,cap-dependencies-majors-behind,cap-dependencies-abandoned,audit-exceptions`). A row that is new in a pull request passes, which is how a guard arrives with its counted list. The start set below, 23 names plus one `cap-<key>` row per key of the caps file, is the same in every project (`04-guards.md` C2, `tools/README.md`, "The rows that ship"); `--self-test` runs 404 cases that prove every regex row counts the spellings it must and ignores the near misses.
 
 ### Rows that ship (the start set)
 

@@ -8,6 +8,18 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 
 ## [Unreleased]
 
+Changed scripts: `ci-ratchets.sh`.
+
+### Changed
+- `--head` says on standard error that it compares nothing.
+
+### Fixed
+- `ci-ratchets.sh` stopped with exit 128 and no message when the merge base had the script and no `kit-config.sh`.
+- A row whose path is `.` failed as missing, and `.` in the source paths covered no file.
+- The `const` method missed typed class constants, and `number` read `20_000` as 20 or failed.
+- `test-skip` counted query and collection methods (`->skip(10)`, `->skipWhile()`), and `frontend-test-skip` counted a function named `fit`.
+- The self-test failed when two rows excluded the same file.
+- A table of the merge base in an older form was not read, so every row was new.
 - `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
 
 ## [0.14.0] - 2026-12-09
