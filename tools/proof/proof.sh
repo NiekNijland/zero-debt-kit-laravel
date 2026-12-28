@@ -467,7 +467,9 @@ check_php R10b "ratchet: a cap-<key> row whose key is gone fails" fail 'cap-depe
 branch r11
 check_php R11 "ratchet: a row whose only path is optional and missing counts 0, not the whole tree" 0 '^refactor-skip max 0$' "$SHELL_BIN" scripts/ci-ratchets.sh --head
 git rm -q eslint.config.js
-commit "PROJ-2 chore: no lint config"
+commit "PROJ-2 chore: no lint config
+
+[ratchet: script] the lint config is a guarded file"
 check_php R11b "ratchet: same for a grep row (lint-config-off without the lint config)" 0 '^lint-config-off +down +0 +0 +\+0 +ok' ratchets
 
 branch r12

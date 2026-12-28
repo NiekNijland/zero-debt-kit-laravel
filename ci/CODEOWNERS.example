@@ -62,6 +62,39 @@
 /.github/dependabot.yml <owner>
 /tools/codemods/ <owner>
 
+# The configs that decide what a check sees (04-guards.md, point 22; the same files as GUARDED_FILES of ci-ratchets.sh): the
+# analyser, refactoring, formatter, linter, type-checker and test-runner configs, the suppression and baseline files, the secret
+# scanner's ignore file and config, and the package manifests. A pull request of a dependency bot changes a manifest, so it
+# waits for the owner too. A rule for a file the project does not have does nothing.
+/phpstan.neon <owner>
+/phpstan-tests.neon <owner>
+/phpstan.neon.dist <owner>
+/phpstan-baseline.neon <owner>
+/rector.php <owner>
+/pint.json <owner>
+/.prettierrc <owner>
+/.prettierrc.json <owner>
+/.prettierignore <owner>
+/eslint.config.js <owner>
+/eslint.config.mjs <owner>
+/eslint-suppressions.json <owner>
+/knip.json <owner>
+/knip.jsonc <owner>
+/.shellcheckrc <owner>
+/.github/actionlint.yaml <owner>
+/tsconfig.json <owner>
+/phpunit.xml <owner>
+/phpunit.xml.dist <owner>
+/vite.config.ts <owner>
+/vitest.config.ts <owner>
+/vitest.config.mts <owner>
+/baselines/ <owner>
+/.gitleaksignore <owner>
+/.gitleaks.toml <owner>
+/composer.json <owner>
+/package.json <owner>
+/.gitattributes <owner>
+
 # This file itself.
 /.github/CODEOWNERS <owner>
 /CODEOWNERS <owner>

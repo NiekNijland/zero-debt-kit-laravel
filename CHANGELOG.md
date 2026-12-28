@@ -8,9 +8,15 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 
 ## [Unreleased]
 
-Changed scripts: `ci-ratchets.sh`.
+Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`.
+
+### Added
+- `ci-ratchets.sh`: 28 rows for the ways to weaken a check (coverage thresholds, test includes, excludes, timeouts and strictness, analyser paths, excludes and includes, `tsconfig` lists and flags, formatter and unused-code ignores, secret-scan ignores, audit and package overrides, shell and workflow lint disables, exemption lists in guards), the method `sum`, and the config keys `TEST_RUNNER_CONFIG`, `FRONTEND_TEST_CONFIG`, `FORMATTER_IGNORE`, `UNUSED_CONFIG`, `SECRET_SCAN_IGNORE`, `SECRET_SCAN_CONFIG`, `JS_MANIFEST`, `GUARD_PATHS`. A project's table is its own: it takes the rows it wants, and each passes as a new row in the pull request that adds it.
+- `debt-dashboard.sh`: `HELD_ROWS`, the rows that hold the size of a config and that `--final` does not fail.
 
 ### Changed
+- `GUARDED_FILES` and `ci/CODEOWNERS.example` cover the configs that decide what a check sees, the baselines and the manifests: changing one now needs `[ratchet: script] <reason>`. A project that set its own `GUARDED_FILES` adds them by hand.
+- The new `max` rows are in `OVERRIDE_AT_ZERO`.
 - `--head` says on standard error that it compares nothing.
 
 ### Fixed
@@ -20,6 +26,7 @@ Changed scripts: `ci-ratchets.sh`.
 - `test-skip` counted query and collection methods (`->skip(10)`, `->skipWhile()`), and `frontend-test-skip` counted a function named `fit`.
 - The self-test failed when two rows excluded the same file.
 - A table of the merge base in an older form was not read, so every row was new.
+- A `block` row over a folder counted the folder's listing, so it counted nothing.
 - `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
 
 ## [0.14.0] - 2026-12-09

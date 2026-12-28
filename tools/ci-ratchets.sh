@@ -40,14 +40,26 @@ LINT_BASELINE="eslint-suppressions.json?"
 # The folder with the keyed baselines that keyed-baseline.sh writes, one file per check.
 KEYED_BASELINES="baselines?"
 CI_FILES="bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?,scripts"
+# The configs the weakening rows read. A file the project keeps elsewhere is named here; a missing file (?) counts 0.
+TEST_RUNNER_CONFIG="phpunit.xml?,phpunit.xml.dist?"
+FRONTEND_TEST_CONFIG="vitest.config.ts?,vitest.config.mts?,vite.config.ts?"
+FORMATTER_IGNORE=".prettierignore?"
+UNUSED_CONFIG="knip.json?,knip.jsonc?"
+SECRET_SCAN_IGNORE=".gitleaksignore?"
+SECRET_SCAN_CONFIG=".gitleaks.toml?"
+JS_MANIFEST="package.json?"
+# The folders whose guards can hold an exemption list: the guard tests, their detector classes and the linter rules of the project.
+GUARD_PATHS="tests/Support?,tests/Guards?,tests/Architecture?,tests/Unit?,tools/eslint?"
 # The values that other scripts read too (the caps file, the base branch, the remote) are in kit-config.sh, next to this script.
-GUARDED_FILES=".gitattributes?,CODEOWNERS?,.github/CODEOWNERS?,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?"
+# Besides the scripts, the code-owners files and the pipeline, a change to a config that decides what a check sees needs the tag:
+# the set of 04-guards.md, point 22, and the same files as ci/CODEOWNERS.example.
+GUARDED_FILES=".gitattributes?,CODEOWNERS?,.github/CODEOWNERS?,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?,phpstan.neon?,phpstan-tests.neon?,phpstan.neon.dist?,phpstan-baseline.neon?,rector.php?,pint.json?,.prettierrc?,.prettierrc.json?,.prettierignore?,eslint.config.js?,eslint.config.mjs?,eslint-suppressions.json?,knip.json?,knip.jsonc?,.shellcheckrc?,.github/actionlint.yaml?,tsconfig.json?,phpunit.xml?,phpunit.xml.dist?,vite.config.ts?,vitest.config.ts?,vitest.config.mts?,baselines?,.gitleaksignore?,.gitleaks.toml?,composer.json?,package.json?"
 # The rows that never go below 0 but still take an override at 0 (a reason that is itself a decision: a justified comment, a pinned
 # major, an abandoned package with no replacement, a dated advisory exception whose commit names the advisory, and the first measurement
 # of a cap that a host measures, such as cap-ci-duration-minutes, which the project adds here with that row: the commit that raises
 # the cap from 0 to the measured value carries [ratchet: cap-<key>] first measurement <n>). A comma list of row names; every other
 # max row at 0 takes none.
-OVERRIDE_AT_ZERO="comments,cap-dependencies-majors-behind,cap-dependencies-abandoned,audit-exceptions"
+OVERRIDE_AT_ZERO="comments,cap-dependencies-majors-behind,cap-dependencies-abandoned,audit-exceptions,frontend-test-excludes,frontend-test-timeouts,test-runner-excludes,test-runner-flags,analyser-exclude-paths,analyser-local-includes,tsconfig-exclude,tsconfig-flags-off,formatter-excludes,format-ignores,unused-code-ignores,unused-code-off,tool-inline-ignores,secret-scan-ignores,secret-scan-allowlists,secret-scan-inline-allow,audit-overrides,package-overrides,ci-lint-disable,guard-exemptions"
 # <<< config
 
 SHARED_CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kit-config.sh"
@@ -81,6 +93,34 @@ ts-suppressions                        max  grep   @SOURCE_PATHS,@TEST_PATHS,@FR
 frontend-test-skip                     max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_$.:>]|[^:]:|[^-]>)(((it|test|describe)(\.(concurrent|sequential|describe|parallel|serial))*\.(skip|todo|only|skipIf|runIf|fails|fixme)[(.])|((x|f)(it|test|describe)[(][[:space:]]*["'`]))
 comments                               max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[][[:space:];{}(),])//|(^[[:space:]]*|[;{}(),][[:space:]]+)#([[:space:]]|$)|(^|[][[:space:];{}(),])/\*([^*]|\*[[:space:]]+[^@[:space:]*/])|(^|[][[:space:];{}(),])/\*[[:space:]]*$|^[[:space:]]*\*[[:space:]]+[^@[:space:]*]|<!--|\{\{--
 todo                                   max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_])(TODO|FIXME|HACK|XXX)([^A-Za-z0-9_]|$)|@todo
+frontend-coverage-thresholds           min  sum    @FRONTEND_TEST_CONFIG  (statements|branches|functions|lines)[[:space:]]*:[[:space:]]*[0-9][0-9_.]*
+frontend-test-includes                 min  block  @FRONTEND_TEST_CONFIG  include:\s*\[([^\]]*)\] ["'`][^"'`]+["'`]
+frontend-test-excludes                 max  block  @FRONTEND_TEST_CONFIG  exclude:\s*\[([^\]]*)\] ["'`][^"'`]+["'`]|\.\.\.[A-Za-z_.]+
+frontend-test-timeouts                 max  sum    @FRONTEND_TEST_CONFIG  (testTimeout|hookTimeout|teardownTimeout|retry)[[:space:]]*:[[:space:]]*[0-9][0-9_]*
+test-runner-includes                   min  block  @TEST_RUNNER_CONFIG  (?:<include>|<testsuite\b[^>]*>)(.*?)(?:</include>|</testsuite>) <(?:directory|file)[\s>]
+test-runner-excludes                   max  block  @TEST_RUNNER_CONFIG  (<exclude>.*?</exclude>) <(?:directory|file|group|exclude)[\s>]
+test-runner-flags                      max  grep   @TEST_RUNNER_CONFIG,@FRONTEND_TEST_CONFIG,@AUDIT_MANIFEST,@JS_MANIFEST,@CI_FILES,:(exclude)*ci-ratchets.sh,:(exclude)*.md,:(exclude)*.stub  --exclude-(group|testsuite|filter)|--passWithNoTests|passWithNoTests[[:space:]]*:[[:space:]]*true
+test-strictness                        min  grep   @TEST_RUNNER_CONFIG,@FRONTEND_TEST_CONFIG  (failOn|beStrict)[A-Za-z]+="true"|requireCoverageMetadata="true"|(^|[{,])[[:space:]]*requireAssertions[[:space:]]*:[[:space:]]*true|(^|[{,])[[:space:]]*allowOnly[[:space:]]*:[[:space:]]*false
+analyser-paths                         min  neon   @ANALYSER_CONFIGS  parameters.paths?
+analyser-exclude-paths                 max  neon   @ANALYSER_CONFIGS  parameters.excludePaths?
+analyser-extensions                    min  grep   @ANALYSER_CONFIGS  ^[[:space:]]*-[[:space:]]+[^#[:space:]]*vendor/[^#[:space:]]*[.]neon
+analyser-local-includes                max  block  @ANALYSER_CONFIGS  (?:^|\n)includes:[^\S\n]*\n((?:[^\S\n]+[^\n]*\n|#[^\n]*\n|\n)*) -[^\S\n]+(?![^\n]*vendor/)[^\s#]+
+type-coverage-minimums                 min  sum    @ANALYSER_CONFIGS,@AUDIT_MANIFEST,@CI_FILES,:(exclude)*ci-ratchets.sh,:(exclude)*.md,:(exclude)*.stub  ^[[:space:]]+(return|param|property|constant|declare):[[:space:]]*[0-9]+|--min=[0-9]+([.][0-9]+)?
+tsconfig-include                       min  block  @TYPE_CHECKER_CONFIGS  "include"\s*:\s*\[([^\]]*)\] "[^"]+"
+tsconfig-exclude                       max  block  @TYPE_CHECKER_CONFIGS  "exclude"\s*:\s*\[([^\]]*)\] "[^"]+"
+tsconfig-flags-off                     max  grep   @TYPE_CHECKER_CONFIGS  (^|[{,])[[:space:]]*"(strict[A-Za-z]*|noImplicit[A-Za-z]+|noUnused[A-Za-z]+|noUnchecked[A-Za-z]+|noFallthroughCasesInSwitch|noPropertyAccessFromIndexSignature|exactOptionalPropertyTypes|forceConsistentCasingInFileNames|useUnknownInCatchVariables|alwaysStrict)"[[:space:]]*:[[:space:]]*false|(^|[{,])[[:space:]]*"(skipLibCheck|skipDefaultLibCheck|allowJs|allowUnreachableCode|allowUnusedLabels|noCheck)"[[:space:]]*:[[:space:]]*true
+formatter-excludes                     max  block  @FORMATTER_CONFIG  "(?:exclude|notPath|notName)"\s*:\s*\[([^\]]*)\] "[^"]+"
+format-ignores                         max  grep   @FORMATTER_IGNORE  ^[^#[:space:]]
+unused-code-ignores                    max  block  @UNUSED_CONFIG  "ignore[A-Za-z]*"\s*:\s*\[([^\]]*)\] "[^"]+"
+unused-code-off                        max  grep   @UNUSED_CONFIG  :[[:space:]]*"(off|warn)"|"![^"]+"
+tool-inline-ignores                    max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  prettier-ignore|@formatter:off|@pint-ignore|knip-ignore|@lintignore
+secret-scan-ignores                    max  grep   @SECRET_SCAN_IGNORE  ^[^#[:space:]]
+secret-scan-allowlists                 max  grep   @SECRET_SCAN_CONFIG  ^[[:space:]]*\[+([A-Za-z]+[.])?allowlists?\]+|^[[:space:]]*(paths|regexes|commits|stopwords|disabledRules)[[:space:]]*=|^[[:space:]]*useDefault[[:space:]]*=[[:space:]]*false|^[[:space:]]*["']
+secret-scan-inline-allow               max  grep   .,:(exclude)*ci-ratchets.sh,:(exclude)*.md  gitleaks:allow
+audit-overrides                        max  grep   @CI_FILES,@AUDIT_MANIFEST,@JS_MANIFEST,.npmrc?,:(exclude)*ci-ratchets.sh,:(exclude)*.md,:(exclude)*.stub  --audit-level|--ignore-severity|--abandoned[=[:space:]]+ignore|--no-security-blocking|--no-blocking|COMPOSER_(AUDIT_ABANDONED|NO_AUDIT|NO_SECURITY_BLOCKING|NO_BLOCKING)|AUDIT_LEVEL|npm_config_audit|"abandoned"[[:space:]]*:[[:space:]]*"ignore"|"block-insecure"[[:space:]]*:[[:space:]]*false|^audit-level[[:space:]]*=|^audit[[:space:]]*=[[:space:]]*false
+package-overrides                      max  block  @JS_MANIFEST  "(?:overrides|resolutions)"\s*:\s*\{((?:[^{}]|\{[^{}]*\})*)\} "[^"]+"\s*:\s*"
+ci-lint-disable                        max  grep   .,:(exclude)*ci-ratchets.sh,:(exclude)*.md  shellcheck[[:space:]]+disable=|^disable=SC[0-9]|zizmor:[[:space:]]*ignore|actionlint[[:space:]].*[[:space:]]-ignore[=[:space:]]|-shellcheck=([[:space:]]|$)
+guard-exemptions                       max  block  @GUARD_PATHS  (?:const|let|var)\s+(?:[\w\\|?]+\s+)?\w*(?:EXEMPT|ALLOW|EXCLU|IGNOR|SKIP|WAIVE|GRANDFATHER|[Ee]xempt|[Aa]llow|[Ee]xclu|[Ii]gnor|[Ss]kip)\w*(?:\s*:[^=\n]+)?\s*=\s*(?:new\s+Set(?:<[^>]*>)?\(\s*)?[\[{](.*?)[\]}]\s*\)?\s*(?:as\s+const\s*)?;|->ignoring\(([^;]*?)\)(?=\s*(?:;|->)) '[^']*'|"[^"]*"|::class
 ci-skipped-steps                       max  grep   @CI_FILES  \|\|[[:space:]]*(true|:|exit[[:space:]]+0|command[[:space:]]+true|/(usr/)?bin/true|[({][[:space:]]*(true|:|exit[[:space:]]+0))([^A-Za-z0-9_]|$)|;[[:space:]]*(exit[[:space:]]+0|true)([^A-Za-z0-9_]|$)|set[[:space:]]+\+e([^A-Za-z0-9_]|$)|continue-on-erro[r]:[[:space:]]*[^f"'[:space:]]|allow_failur[e]:[[:space:]]*([^f[:space:]]|$)
 cap-source-files-over-limit            max  json   @CAPS_FILE  value source-files-over-limit
 cap-frontend-files-over-limit          max  json   @CAPS_FILE  value frontend-files-over-limit
@@ -446,6 +486,13 @@ need() {
     return 4
 }
 
+# lines_of <revision> <path>...: every line of the files under the paths. A path is a file or a folder.
+lines_of() {
+    local revision="$1"
+    shift
+    git -c core.quotePath=false grep -a -h -e '' "$revision" -- "$@" "${BINARY_EXCLUDES[@]}" || [ $? -eq 1 ]
+}
+
 json_count() {
     local op="${1%% *}" path="${1#* }" tool="${RATCHET_JSON_TOOL:-}" result
     if [ -z "$tool" ]; then
@@ -509,6 +556,12 @@ count() {
                 echo 0
             fi
             ;;
+        sum)
+            result=$(git -c core.quotePath=false grep -a -h -o -E -e "$spec" "$revision" -- "${present[@]}" "${BINARY_EXCLUDES[@]}" ${filters[@]+"${filters[@]}"}) || status=$?
+            [ "$status" -le 1 ] || return 2
+            # The number a match ends with, in hundredths (99.5 counts 9950): every counter prints a whole number.
+            { grep -o -E '[0-9][0-9_]*([.][0-9]+)?$' <<< "$result" || [ $? -eq 1 ]; } | tr -d '_' | awk '{ total += $1 } END { printf "%.0f\n", total * 100 }'
+            ;;
         without)
             [ "${spec#* }" != "$spec" ] || {
                 echo "a without row needs two expressions: one for the file names, one for the line a file must hold" >&2
@@ -545,13 +598,9 @@ count() {
             ;;
         block)
             if have node; then
-                for path in "${present[@]}"; do
-                    git show "$revision:$path"
-                done | node -e "$(block_node)" -- "$spec"
+                lines_of "$revision" "${present[@]}" | node -e "$(block_node)" -- "$spec"
             elif have php; then
-                for path in "${present[@]}"; do
-                    git show "$revision:$path"
-                done | php -r "$(counter_php)" -- block "$spec"
+                lines_of "$revision" "${present[@]}" | php -r "$(counter_php)" -- block "$spec"
             else
                 need "a block row needs node or php on the runner; neither was found"
             fi
@@ -1062,6 +1111,152 @@ frontend-test-skip 1 fit("x", () => {
 frontend-test-skip 1 xit(`x ${y}`, () => {
 frontend-test-skip 0     public function fit(int $width): int
 frontend-test-skip 0 map.current?.zoom(); fit(bounds);
+frontend-coverage-thresholds 40000             thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
+frontend-coverage-thresholds 9950 lines: 99.5,
+frontend-coverage-thresholds 0 lines: -10,
+frontend-test-includes 2 include: ["src/**/*.test.ts", 'tools/**'],
+frontend-test-includes 0 included: ["a"],
+frontend-test-excludes 2 exclude: ["a/**", ...configDefaults.exclude],
+frontend-test-excludes 0 exclude: [],
+frontend-test-timeouts 500000 testTimeout: 5_000,
+frontend-test-timeouts 1000000 hookTimeout: 10000,
+frontend-test-timeouts 100000 teardownTimeout: 1000,
+frontend-test-timeouts 200 retry: 2,
+frontend-test-timeouts 0 retryDelayLabel: 2,
+test-runner-includes 3 <testsuite name="U">~NL~<directory>tests/Unit</directory>~NL~<file>tests/a.php</file>~NL~</testsuite>~NL~<source><include><directory suffix=".php">app</directory></include></source>
+test-runner-includes 0 <testsuites></testsuites>
+test-runner-excludes 3 <exclude>~NL~<directory>app/Legacy</directory>~NL~<file>app/a.php</file>~NL~</exclude>
+test-runner-excludes 2 <groups><exclude><group>slow</group></exclude></groups>
+test-runner-excludes 1 <exclude>tests/Unit/SlowTest.php</exclude>
+test-runner-excludes 0 <include><directory>app</directory></include>
+test-runner-flags 1 "vendor/bin/pest --exclude-group=arch"
+test-runner-flags 1 phpunit --exclude-testsuite Slow
+test-runner-flags 1 phpunit --exclude-filter Slow
+test-runner-flags 1 "test": "vitest run --passWithNoTests"
+test-runner-flags 1     passWithNoTests: true,
+test-runner-flags 0 pest --group=arch
+test-runner-flags@/a/ci-ratchets.sh 0 pest --exclude-group=arch
+test-strictness 4 <phpunit failOnRisky="true" failOnWarning="true" beStrictAboutOutputDuringTests="true" requireCoverageMetadata="true">
+test-strictness 0 <phpunit failOnRisky="false">
+test-strictness 1     expect: { requireAssertions: true },
+test-strictness 1 allowOnly: false,
+test-strictness 1 test: { allowOnly: false },
+test-strictness 1 requireAssertions: true,
+test-strictness 0     // requireAssertions: true,
+analyser-paths 2 parameters:~NL~    paths:~NL~        - app~NL~        - config
+analyser-paths 2 parameters:~NL~    paths: [app, config]
+analyser-paths 0 parameters:~NL~    level: 9
+analyser-exclude-paths 2 parameters:~NL~    excludePaths:~NL~        analyse:~NL~            - app/Legacy~NL~            - app/Old
+analyser-exclude-paths 1 parameters:~NL~    excludePaths:~NL~        - app/Legacy
+analyser-extensions 1     - vendor/phpstan/phpstan-strict-rules/rules.neon
+analyser-extensions 1     - %rootDir%/../../../vendor/phpstan/phpstan/conf/bleedingEdge.neon
+analyser-extensions 0     - phpstan.neon
+analyser-extensions 0     # - vendor/phpstan/phpstan-strict-rules/rules.neon
+analyser-local-includes 2 includes:~NL~    - vendor/a/extension.neon~NL~    - phpstan-ignores.neon~NL~~NL~    - ./more.neon~NL~parameters:~NL~    paths:~NL~        - app
+analyser-local-includes 0 parameters:~NL~    paths:~NL~        - app
+type-coverage-minimums 40000     type_coverage:~NL~        return: 100~NL~        param: 100~NL~        property: 100~NL~        constant: 100
+type-coverage-minimums 9500     declare: 95
+type-coverage-minimums 10000 "pest --type-coverage --min=100"
+type-coverage-minimums 0 return 100;
+tsconfig-include 2     "include": ["resources/js/**/*.ts", "vite.config.ts"],
+tsconfig-exclude 1     "exclude": ["resources/js/legacy"]
+tsconfig-exclude 0     "exclude": []
+tsconfig-flags-off 1     "strict": false,
+tsconfig-flags-off 1 {"strict": false}
+tsconfig-flags-off 1     "strictNullChecks": false,
+tsconfig-flags-off 1     "noImplicitAny": false,
+tsconfig-flags-off 1     "noUnusedLocals": false,
+tsconfig-flags-off 1     "noUncheckedIndexedAccess": false,
+tsconfig-flags-off 1     "noFallthroughCasesInSwitch": false,
+tsconfig-flags-off 1     "noPropertyAccessFromIndexSignature": false,
+tsconfig-flags-off 1     "exactOptionalPropertyTypes": false,
+tsconfig-flags-off 1     "forceConsistentCasingInFileNames": false,
+tsconfig-flags-off 1     "useUnknownInCatchVariables": false,
+tsconfig-flags-off 1     "alwaysStrict": false,
+tsconfig-flags-off 1 {"skipLibCheck": true}
+tsconfig-flags-off 1     "skipDefaultLibCheck": true,
+tsconfig-flags-off 1     "allowJs": true,
+tsconfig-flags-off 1     "allowUnreachableCode": true,
+tsconfig-flags-off 1     "allowUnusedLabels": true,
+tsconfig-flags-off 1     "noCheck": true,
+tsconfig-flags-off 0     "strict": true,
+tsconfig-flags-off 0     // "strict": false,
+tsconfig-flags-off 0     "allowJs": false,
+formatter-excludes 2     "exclude": ["app/Legacy", "app/Old"],
+formatter-excludes 1     "notPath": ["a.php"],
+formatter-excludes 1     "notName": ["*.stub"],
+formatter-excludes 0     "rules": {"yoda_style": false},
+format-ignores 1 resources/js/types/generated.ts
+format-ignores 0 # a note
+unused-code-ignores 2     "ignore": ["a", "b"],
+unused-code-ignores 1     "ignoreDependencies": ["a"],
+unused-code-ignores 0     "entry": ["a"],
+unused-code-off 1     "rules": { "files": "off" },
+unused-code-off 1     "exports": "warn",
+unused-code-off 1     "project": ["!src/generated.ts"],
+unused-code-off 0     "files": "error",
+tool-inline-ignores 1 // prettier-ignore
+tool-inline-ignores 1 // @formatter:off
+tool-inline-ignores 1 /** @pint-ignore */
+tool-inline-ignores 1 /* knip-ignore */
+tool-inline-ignores 1 /** @lintignore */
+tool-inline-ignores 0 const prettier = 1;
+secret-scan-ignores 1 abc123:config/app.php:generic-api-key:4
+secret-scan-ignores 0 # a note
+secret-scan-allowlists 1 [allowlist]
+secret-scan-allowlists 1 [[rules.allowlists]]
+secret-scan-allowlists 1 paths = []
+secret-scan-allowlists 1 regexes = [
+secret-scan-allowlists 1 commits = []
+secret-scan-allowlists 1 stopwords = []
+secret-scan-allowlists 1 disabledRules = ["generic-api-key"]
+secret-scan-allowlists 1 useDefault = false
+secret-scan-allowlists 1     '''tests/.*''',
+secret-scan-allowlists 1     "example",
+secret-scan-allowlists 1     'sample'
+secret-scan-allowlists 0 useDefault = true
+secret-scan-allowlists 0 [extend]
+secret-scan-inline-allow 1 $key = 'abc'; // gitleaks:allow
+secret-scan-inline-allow@/b/ci-ratchets.sh 0 gitleaks:allow
+audit-overrides 1 npm audit --audit-level=high
+audit-overrides 1 composer audit --ignore-severity=low
+audit-overrides 1 composer audit --abandoned=ignore
+audit-overrides 0 composer audit --abandoned=report
+audit-overrides 1 composer update --no-security-blocking
+audit-overrides 1 composer update --no-blocking
+audit-overrides 1 COMPOSER_AUDIT_ABANDONED=report
+audit-overrides 1 COMPOSER_NO_AUDIT=1
+audit-overrides 1 COMPOSER_NO_SECURITY_BLOCKING=1
+audit-overrides 1 COMPOSER_NO_BLOCKING=1
+audit-overrides 1 NPM_AUDIT_LEVEL: critical
+audit-overrides 1 npm_config_audit: "false"
+audit-overrides 1 {"config": {"audit": {"abandoned": "ignore"}}}
+audit-overrides 1     "block-insecure": false
+audit-overrides 1 audit-level=critical
+audit-overrides 1 audit=false
+audit-overrides 0 npm ci --no-audit
+package-overrides 2 {"overrides": {"a": "1.0.0", "b": {"c": "2.0.0"}}}
+package-overrides 1 {"pnpm": {"overrides": {"a": "1"}}}
+package-overrides 1 {"resolutions": {"a": "1"}}
+package-overrides 0 {"dependencies": {"a": "1"}}
+ci-lint-disable 1 # shellcheck disable=SC2086
+ci-lint-disable 1 disable=SC1091
+ci-lint-disable 1 run: x # zizmor: ignore[template-injection]
+ci-lint-disable 1 actionlint -no-color -ignore 'label .* is unknown'
+ci-lint-disable 1 actionlint -shellcheck=
+ci-lint-disable 1 actionlint -shellcheck= -color
+ci-lint-disable 0 actionlint -shellcheck=/usr/bin/shellcheck
+ci-lint-disable@/c/ci-ratchets.sh 0 shellcheck disable=SC2086
+guard-exemptions 2 private const array ALLOWED = ['a', 'b'];
+guard-exemptions 1 const EXEMPT = [App\Models\User::class];
+guard-exemptions 2 private const SKIPPED = ['app/a.php' => 'generated'];
+guard-exemptions 0 private const array BROAD_EXCEPTIONS = ['Throwable', 'Exception'];
+guard-exemptions 2 const allowedNames = new Set(["a", "b"]);
+guard-exemptions 1 const ignored: readonly string[] = ["a"];
+guard-exemptions 1 arch()->preset()->php()->ignoring('dd');
+guard-exemptions 2 arch()->expect('App')->toBeFinal()->ignoring([Foo::class, Bar::class])->group('arch');
+guard-exemptions 0 private const array LOG_FACADES = ['Log'];
+guard-exemptions 0 $allowed = ['a'];
 CASES
 }
 
@@ -1355,7 +1550,7 @@ selftest() {
         line=$(awk -v row="$row" '$1 == row { print; exit }' <<< "$definitions")
         [ -n "$line" ] || continue
         read -r name _ method _ spec <<< "$line"
-        [ "$method" = "grep" ] || continue
+        [ "$method" = "grep" ] || [ "$method" = "sum" ] || continue
         spec=$(resolve_spec "$spec" -) || continue
         base=$(grep -a -o -E -e "$spec" "$witness/$row.txt" 2> /dev/null)
         while IFS=$'\t' read -r member mutated; do
@@ -1371,7 +1566,7 @@ selftest() {
     local uncovered=""
     while read -r name _ method _ _; do
         [ -n "$name" ] || continue
-        case "$method" in grep | block | without) ;; *) continue ;; esac
+        case "$method" in grep | sum | block | without) ;; *) continue ;; esac
         case "$name" in cap-*) continue ;; esac
         case "$covered" in *" $name "*) ;; *) uncovered="$uncovered $name" ;; esac
     done <<< "$RATCHETS"

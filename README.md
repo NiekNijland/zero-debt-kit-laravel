@@ -75,7 +75,7 @@ You do not need the program to get a counter that cannot grow and a few guards t
 
    They share the helpers `tests/Support/Narrow.php`, `tests/Support/RecursiveFiles.php` and `tests/Support/SourceSandbox.php`; the size guard also reads source through `tests/Support/Architecture/PhpFileInspector.php`, `PhpSource.php` and `PhpCallReader.php`. The shape of every guard (a detector class, a thin test with failing examples, passing examples and one case over the real tree) is `04-guards.md` C1.
 
-The scripts are covered by a proof suite of more than 600 scenarios, and `ci-ratchets.sh --self-test` runs 404 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
+The scripts are covered by a proof suite of more than 600 scenarios, and `ci-ratchets.sh --self-test` runs 561 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
 
 ## Every guard
 
@@ -144,7 +144,7 @@ One mechanism per kind of rule (`04-guards.md` C1 and the tables of `catalog/`).
 
 ## Every ratchet
 
-A ratchet row is a name, a direction and a method that counts something in the tree. `tools/ci-ratchets.sh` counts every row at the merge base (with the base's own definition) and at the head. A `max` row may only go down, a `min` row only up. A wrong-way move fails unless a commit that touches the row's files carries `[ratchet: <name>] <reason>`; a `max` row at 0 takes no override, except the rows named in `OVERRIDE_AT_ZERO` of the script (default `comments,cap-dependencies-majors-behind,cap-dependencies-abandoned,audit-exceptions`). A row that is new in a pull request passes, which is how a guard arrives with its counted list. The start set below, 23 names plus one `cap-<key>` row per key of the caps file, is the same in every project (`04-guards.md` C2, `tools/README.md`, "The rows that ship"); `--self-test` runs 404 cases that prove every regex row counts the spellings it must and ignores the near misses.
+A ratchet row is a name, a direction and a method that counts something in the tree. `tools/ci-ratchets.sh` counts every row at the merge base (with the base's own definition) and at the head. A `max` row may only go down, a `min` row only up. A wrong-way move fails unless a commit that touches the row's files carries `[ratchet: <name>] <reason>`; a `max` row at 0 takes no override, except the rows named in `OVERRIDE_AT_ZERO` of the script (default `comments,cap-dependencies-majors-behind,cap-dependencies-abandoned,audit-exceptions` and the `max` rows of the ways to weaken a check, below). A row that is new in a pull request passes, which is how a guard arrives with its counted list. The start set below, 51 names plus one `cap-<key>` row per key of the caps file, is the same in every project (`04-guards.md` C2, `tools/README.md`, "The rows that ship"); `--self-test` runs 561 cases that prove every regex row counts the spellings it must and ignores the near misses.
 
 ### Rows that ship (the start set)
 
@@ -173,6 +173,39 @@ A ratchet row is a name, a direction and a method that counts something in the t
 | `comments` | max | comment lines in source, tests and frontend | "No comment unless a future reader would act differently" cannot be a yes or no test; the count only goes down. Shrink-only; it takes the override at 0. |
 | `todo` | max | `TODO`, `FIXME`, `HACK`, `XXX` | An open loop belongs in the backlog. |
 | `ci-skipped-steps` | max | "succeed anyway" tails, `continue-on-error`, `allow_failure` in the CI files | Nothing may hide a failure. |
+
+The ways to weaken a check. Each reads the configs named in the script's config block; a missing file counts 0.
+
+| Row | Direction | What it counts | Why |
+| --- | --- | --- | --- |
+| `frontend-coverage-thresholds` | min | the sum of the `statements`, `branches`, `functions` and `lines` thresholds in the frontend test config, in hundredths | A lowered threshold passes the test run it was lowered for. |
+| `frontend-test-includes` | min | the entries of every `include` list there (test files, coverage files) | A test or a source file that is no longer included is no longer checked. |
+| `frontend-test-excludes` | max | the entries of every `exclude` list there, `...configDefaults.exclude` spreads too | An exclude is a file no test run or coverage report sees. |
+| `frontend-test-timeouts` | max | the sum of `testTimeout`, `hookTimeout`, `teardownTimeout` and `retry` there, in hundredths | A longer timeout or a retry hides a slow or flaky test. |
+| `test-runner-includes` | min | the `directory` and `file` entries of the test suites and of the coverage source in the PHPUnit config | A folder that drops out of a suite is not run. |
+| `test-runner-excludes` | max | each `<exclude>` element there and each entry inside it (files, directories, groups) | The same, the other way round. |
+| `test-runner-flags` | max | `--exclude-group`, `--exclude-testsuite`, `--exclude-filter` and `passWithNoTests` in the runner configs, manifests and CI files | A test command can leave tests out, or pass with none. |
+| `test-strictness` | min | `failOn...="true"`, `beStrict...="true"`, `requireCoverageMetadata`, `requireAssertions: true` and `allowOnly: false` | A switch that is removed lets a risky or empty test pass. |
+| `analyser-paths` | min | the entries of `parameters.paths` in the analyser configs | Code outside the paths is not analysed. |
+| `analyser-exclude-paths` | max | the entries under `parameters.excludePaths` | An excluded path is unchecked code. |
+| `analyser-extensions` | min | the includes from `vendor/` (rule sets and extensions) | A removed rule set removes its rules. |
+| `analyser-local-includes` | max | the other includes of the analyser configs | An included file of the project's own can carry ignores. |
+| `type-coverage-minimums` | min | the type coverage percentages (`return`, `param`, `property`, `constant`, `declare`) and every `--min=` of the manifest and the CI files, added up in hundredths | A lowered minimum passes the run it was lowered for. |
+| `tsconfig-include` | min | the entries of `include` in the type checker's configs | Files outside are not type checked. |
+| `tsconfig-exclude` | max | the entries of `exclude` | An excluded file is unchecked. |
+| `tsconfig-flags-off` | max | strictness flags set to `false` and `skipLibCheck`, `skipDefaultLibCheck`, `allowJs`, `allowUnreachableCode`, `allowUnusedLabels`, `noCheck` set to `true` | A flag switched off under `strict` leaves `analyser-switches` unchanged. |
+| `formatter-excludes` | max | the entries of `exclude`, `notPath` and `notName` in the formatter's config | An excluded file is never formatted or rewritten. |
+| `format-ignores` | max | the lines of `.prettierignore` that are no comment | The same for the frontend formatter. |
+| `unused-code-ignores` | max | the entries of every `ignore...` list of the unused-code tool's config | An ignore list hides dead code. |
+| `unused-code-off` | max | issue types set to `off` or `warn` and negated globs (`"!..."`) there | The same, by another door. |
+| `tool-inline-ignores` | max | `prettier-ignore`, `@formatter:off`, `@pint-ignore`, `knip-ignore`, `@lintignore` in the code | Inline switches of the tools that `lint-disable` does not name. |
+| `secret-scan-ignores` | max | the lines of `.gitleaksignore` that are no comment | An ignored fingerprint is a finding nobody sees again. |
+| `secret-scan-allowlists` | max | allowlist headers, their `paths`, `regexes`, `commits`, `stopwords` and quoted entry lines, `disabledRules` and `useDefault = false` in `.gitleaks.toml` | An allowlist switches the scanner off for what it names. |
+| `secret-scan-inline-allow` | max | `gitleaks:allow` in any tracked file but Markdown and the ratchet script | The inline form of the same. |
+| `audit-overrides` | max | `--audit-level`, `--ignore-severity`, `--abandoned=ignore`, `--no-blocking`, the audit environment variables, `block-insecure: false` and the `.npmrc` audit settings | Each makes the dependency audit see less. |
+| `package-overrides` | max | the entries of `overrides` and `resolutions` in `package.json` | An override pins a version the tree did not ask for. |
+| `ci-lint-disable` | max | `shellcheck disable`, a `disable=` line of `.shellcheckrc`, `zizmor: ignore`, `actionlint -ignore` and `-shellcheck=` | The guards are shell and YAML. |
+| `guard-exemptions` | max | the strings and classes in constants and variables named `allow`, `exempt`, `exclude`, `ignore`, `skip`, `waive` or `grandfather` in the guard folders (`GUARD_PATHS`), and in `->ignoring(...)` | An exemption list inside a guard is a baseline nobody counts. |
 
 The caps file ships with 13 keys, so 13 more rows:
 
