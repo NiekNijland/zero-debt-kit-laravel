@@ -185,7 +185,7 @@ Judgements (review only: no guard can decide these)
 
 17. Frontend design: state with phases is a pure reducer over a tagged union with its own test; a context is split by what changes together.
 18. A test exercises the class it names, and the class it names is the one whose behavior it asserts.
-19. A value that depends on runtime configuration fits: the timeout of a queued class stays under its worker's timeout; the lock of a scheduled task expires at most at its interval.
+19. A value that depends on runtime configuration fits: the timeout of a queued class stays under its worker's timeout and `retry_after` where production sets them from its environment; the lock of a scheduled task expires at most at its interval.
 20. A migration's `down()` really undoes its `up()`; a type change on a big table has its migration plan in the PR.
 21. The empty value of a checked helper (a failed parse, an unexpected type) is handled by its caller; an overriding property carries the same intent as an overriding method.
 22. The reason of a `[ratchet: comments]` override meets the comment rule: a future reader would act differently because of the comment.
