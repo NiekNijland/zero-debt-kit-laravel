@@ -1,0 +1,57 @@
+# Skeleton for GitHub Actions: the release of a main-branch commit on a host that cannot require checks. Copy to
+# .github/workflows/kit-release.yml, a file of its own, and replace every <placeholder>.
+#
+# The gate comes first: scripts/release-gate.sh refuses a commit whose pull request was not green, and a direct push (its config
+# block). Then scripts/release-build.sh, the same file the pull request ran. What comes after it (store the artifact, deploy) is
+# the project's own step, at the end of the build job or in a job that needs it.
+#
+# The gate judges the pull request's runs, not the merge result. The checks of a push run on their own (ci/github-actions.yml,
+# checks-main and the test jobs); where the base branch can move between a pull request's last run and its merge, make the release
+# wait for them with on: workflow_run instead of on: push (the header of ci/github-actions.yml says how).
+# Where a project already deploys from a workflow, add the gate job there and give the deploy job needs: [gate]; do not add a
+# second release.
+
+name: Kit release
+
+on:
+  push:
+    branches: ['<main branch>']
+
+# Never cancel a release in flight: a second merge waits.
+concurrency:
+  group: kit-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    steps:
+      - uses: actions/checkout@<40-character commit sha of the release the project pins> # <release, for example v7.0.1>
+      - run: bash scripts/release-gate.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    needs: gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: <maximum minutes>
+    # The toolchain of the pull request's release-build job: its container, or its setup-php and setup-node steps.
+    steps:
+      - uses: actions/checkout@<40-character commit sha of the release the project pins> # <release, for example v7.0.1>
+        with:
+          fetch-depth: 0
+      - run: <set up the toolchain of the release-build job>
+      - run: bash scripts/release-build.sh
+      - run: <store the artifact and record its checksum>

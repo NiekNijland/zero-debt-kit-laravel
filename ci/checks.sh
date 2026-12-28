@@ -32,7 +32,7 @@ PARTS=(
     "gate::"
     "static::Format|Refactor|Analyser|Type coverage|Lint"
     "guards::Guard tests"
-    "repo::Audit|Commit messages|Secret scan"
+    "repo::Audit|Script lint|Commit messages|Secret scan"
 )
 # The base branch, the remote and the host's variables are in kit-config.sh, next to this script.
 # <<< config
@@ -245,6 +245,8 @@ TASKS=(
     "Type coverage::<type coverage of the source, minimum 100>"
     "Lint::<linter over the whole tree, zero warnings allowed>"
     "Guard tests::<test runner command that runs the guard group over the guard files only, and nothing else>"
+    # The guards are shell and YAML themselves (tools/README.md, "script-lint.sh"): shellcheck and actionlint with their own baseline.
+    "Script lint::bash scripts/script-lint.sh"
 )
 if [ "$RUN" = "--main" ]; then
     # A deploying branch audits production dependencies only: an advisory in a development tool with no fix must not stop a hotfix.

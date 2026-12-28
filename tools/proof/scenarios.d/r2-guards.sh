@@ -59,6 +59,8 @@ rg_fill_skeleton() {
         -e "s/<install dependencies from the lock file>/composer install/" \
         -e "s/GITLEAKS_VERSION: <.*/GITLEAKS_VERSION: 8.30.1/" \
         -e "s/GITLEAKS_SHA256: <.*/GITLEAKS_SHA256: $zero/" \
+        -e "s/ACTIONLINT_VERSION: <.*/ACTIONLINT_VERSION: 1.7.7/" \
+        -e "s/ACTIONLINT_SHA256: <.*/ACTIONLINT_SHA256: $zero/" \
         -e "s/GH_VERSION: <.*/GH_VERSION: 2.106.0/" \
         -e "s/GH_SHA256: <.*/GH_SHA256: $zero/" \
         -e "s#<the image of DATABASE_IMAGE in scripts/kit-config.sh>#postgres:17#" \

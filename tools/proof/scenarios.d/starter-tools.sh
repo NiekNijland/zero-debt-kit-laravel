@@ -22,6 +22,7 @@ st_stub_repo() {
         printf 'echo "stub ratchets $*"\n' > scripts/ci-ratchets.sh
         printf 'echo "stub dashboard $*"\n' > scripts/debt-dashboard.sh
         printf 'echo "stub commit messages"\n' > scripts/ci-commit-messages.sh
+        printf 'echo "stub script lint"\n' > scripts/script-lint.sh
         git add -A
         git commit -q -m "PROJ-1 chore: base"
     ) > /dev/null 2>&1

@@ -68,6 +68,17 @@ final class CiHostExamples
                       tar -xzf gitleaks.tgz gitleaks
                       install -m 0755 gitleaks /usr/local/bin/gitleaks
                       rm gitleaks.tgz gitleaks
+                  - name: Install actionlint
+                    if: matrix.part {is} 'repo'
+                    env:
+                      ACTIONLINT_VERSION: 1.7.7
+                      ACTIONLINT_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+                      echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+                      tar -xzf actionlint.tgz actionlint
+                      install -m 0755 actionlint /usr/local/bin/actionlint
+                      rm actionlint.tgz actionlint
                   - run: bash scripts/checks.sh --part ${{ matrix.part }}
 
               checks-result:
@@ -159,6 +170,18 @@ final class CiHostExamples
                   - run: composer install
                   - run: php artisan serve --env=ci &
                   - run: npx playwright test
+
+              release-build:
+                if: github.event_name {is} 'pull_request'
+                runs-on: ubuntu-24.04
+                timeout-minutes: 20
+                container:
+                  image: php:8.4@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                steps:
+                  - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v7.0.1
+                    with:
+                      fetch-depth: 0
+                  - run: bash scripts/release-build.sh
 
               scheduled:
                 if: github.event_name {is} 'schedule'
