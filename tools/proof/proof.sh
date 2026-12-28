@@ -1065,7 +1065,7 @@ ROWS
     cat scripts/debt-dashboard.tmp > scripts/debt-dashboard.sh
     command rm scripts/debt-dashboard.tmp
     edit scripts/debt-dashboard.sh "s/^SOURCE_FILES=.*$/SOURCE_FILES='^src\/.*\\\\.ts$'/; s/^FRONTEND_FILES=.*$/FRONTEND_FILES=''/; s/^TEST_FILES=.*$/TEST_FILES='\\\\.test\\\\.ts$'/; s/^OPEN_CLASS=.*$/OPEN_CLASS=''/; s/^BEHAVIOR_CLASSES=.*$/BEHAVIOR_CLASSES='^src\/modules\/[^\/]+\/(actions|services|jobs|listeners|commands)\/(.*\/)?[^\/]+\\\\.ts$'/; s/^SUPPORT_CLASSES=.*$/SUPPORT_CLASSES=''/; s/^NOT_A_CLASS=.*$/NOT_A_CLASS=''/; s/^TEST_NAME_SUFFIX=.*$/TEST_NAME_SUFFIX=\".test\"/; s/^FRONTEND_LOGIC=.*$/FRONTEND_LOGIC=''/; s/^FRONTEND_COMPONENTS=.*$/FRONTEND_COMPONENTS=''/"
-    edit scripts/checks.sh '/^ +"[A-Za-z ]+::/s/::<[^"]*"/::true"/; s/"Secret scan::gitleaks[^"]*"/"Secret scan::true"/'
+    edit scripts/checks.sh '/^ +"[A-Za-z ]+::/s/::<[^"]*"/::true"/; s/"Secret scan::gitleaks[^"]*"/"Secret scan::true"/; s/"Script lint::[^"]*"/"Script lint::true"/'
     mkdir -p fixtures
     echo '{"metadata": {"vulnerabilities": {"total": 0}}}' > fixtures/audit.json
     echo '{}' > fixtures/outdated.json
@@ -1501,7 +1501,7 @@ echo
 echo "bash under test: $("$SHELL_BIN" -c 'echo $BASH_VERSION')"
 column -t -s '|' "$TABLE" 2> /dev/null || cat "$TABLE"
 echo
-echo "$PASSED as expected, $FAILED wrong, $SKIPPED skipped (needs php). Full output: $LOG"
+echo "$PASSED as expected, $FAILED wrong, $SKIPPED skipped (a tool they need is absent). Full output: $LOG"
 if [ -n "${PROOF_ONLY:-}" ] && [ "$((PASSED + FAILED + SKIPPED))" -eq 0 ]; then
     echo "Proof: PROOF_ONLY=$PROOF_ONLY selected scenarios by id but none of them ran: that is no green run." >&2
     exit 64

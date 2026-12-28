@@ -98,6 +98,18 @@ jobs:
           tar -xzf gitleaks.tgz gitleaks
           sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
           rm gitleaks.tgz gitleaks
+      # actionlint for the task "Script lint" of the same part; shellcheck is on the hosted runner image and in the CI image.
+      - name: Install actionlint
+        if: matrix.part == 'repo'
+        env:
+          ACTIONLINT_VERSION: <version, for example 1.7.7>
+          ACTIONLINT_SHA256: <sha256 of the linux_amd64 tarball, copied from actionlint_<version>_checksums.txt of that release>
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          sudo install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - run: bash scripts/checks.sh --part ${{ matrix.part }}
 
   checks-result:
@@ -133,6 +145,17 @@ jobs:
           node-version-file: <file that names the Node version, for example .nvmrc>
       - run: <install the PHP dependencies from the lock file>
       - run: <install the frontend dependencies from the lock file>
+      - name: Install actionlint
+        if: matrix.part == 'repo'
+        env:
+          ACTIONLINT_VERSION: <version, for example 1.7.7>
+          ACTIONLINT_SHA256: <sha256 of the linux_amd64 tarball, copied from actionlint_<version>_checksums.txt of that release>
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          sudo install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - run: bash scripts/checks.sh --main --part ${{ matrix.part }}
 
   backend-tests:
@@ -216,6 +239,25 @@ jobs:
       - run: <boot the stack with seeded data and the production drivers (cache store, queue, database engine)>
       - run: <smoke suite command, in a browser where the project has a frontend, after installing that browser at a pinned version>
 
+  # The release build on every pull request: the same file the release pipeline runs (ci/github-actions-release.yml).
+  release-build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: <maximum minutes>
+    steps:
+      - uses: actions/checkout@<40-character commit sha of the release the project pins> # <release, for example v7.0.1>
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@<40-character commit sha of the setup-php release> # <release, for example v2>
+        with:
+          php-version: '<PHP version of production, for example 8.4>'
+          extensions: <extensions the project needs, comma separated>
+          tools: composer:v2
+      - uses: actions/setup-node@<40-character commit sha of the setup-node release> # <release, for example v7.1.0>
+        with:
+          node-version-file: <file that names the Node version, for example .nvmrc>
+      - run: bash scripts/release-build.sh
+
   scheduled:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04
@@ -254,5 +296,15 @@ jobs:
       - run: <install the PHP dependencies from the lock file>
       - run: <install the frontend dependencies from the lock file>
       # gh is on the runner: the dashboard row for the CI duration reads gh run list with GH_TOKEN, GH_REPO and actions: read above.
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: <version, for example 1.7.7>
+          ACTIONLINT_SHA256: <sha256 of the linux_amd64 tarball, copied from actionlint_<version>_checksums.txt of that release>
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          sudo install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - run: bash scripts/checks.sh --scheduled
       - run: bash scripts/mutation.sh

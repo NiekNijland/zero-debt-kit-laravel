@@ -75,7 +75,7 @@ You do not need the program to get a counter that cannot grow and a few guards t
 
    They share the helpers `tests/Support/Narrow.php`, `tests/Support/RecursiveFiles.php` and `tests/Support/SourceSandbox.php`; the size guard also reads source through `tests/Support/Architecture/PhpFileInspector.php`, `PhpSource.php` and `PhpCallReader.php`. The shape of every guard (a detector class, a thin test with failing examples, passing examples and one case over the real tree) is `04-guards.md` C1.
 
-The scripts are covered by a proof suite of more than 600 scenarios, and `ci-ratchets.sh --self-test` runs 561 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
+The scripts are covered by a proof suite of more than 800 scenarios, and `ci-ratchets.sh --self-test` runs 561 regex cases. This gives you the gate. The layout, the written patterns, the burn-down and the review of the guards come with the full program.
 
 ## Every guard
 
@@ -105,6 +105,13 @@ One mechanism per kind of rule (`04-guards.md` C1 and the tables of `catalog/`).
 | Coverage floor | Line coverage that falls. The floor is a number in a committed file, raised to the measured value at the end of every step, never lowered; the end goal is 95 for the backend and the frontend logic. |
 | Mutation floor | Tests that pass but cannot fail. A mutation score held at a committed number; the mutation run covers the whole tree in the scheduled job and the changed files of every pull request from step 9. |
 | Break sample | A review step: the reviewer breaks the code in a few places and expects a red test. Written in `09-reviewer-brief.md`. |
+| Script lint | A new `shellcheck` or `actionlint` finding in the pipeline's own scripts and workflows. |
+| Release gate | A release of a commit whose pull request was not green, on a host without required checks. |
+| Artifact scan | A secret, a source map, an environment file or a missing file in what is shipped. |
+| SSR alone | A server-side rendering bundle that needs `node_modules` the host does not have. |
+| Bundle budget | A page that loads more than its budget, or a library that must stay lazy. |
+| Stable chunk names | A commit or release number that renames every chunk on every release. |
+| Failure alert | A scheduled run, or two pushes in a row, failing with nobody told. |
 | Secret scan | A token-looking literal in any commit of the range (gitleaks over every commit between the base and the head). |
 | Audit gate | A dependency with a known advisory. Audits block, an exception is one dated line that expires in at most 7 days and is never renewed, and a package version with a known advisory cannot be installed. |
 | Commit-message check | A commit that does not start with the ticket and a type, so a history can be read and filtered. |

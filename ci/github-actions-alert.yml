@@ -1,0 +1,41 @@
+# Skeleton for GitHub Actions: tells someone when a run that nobody watches fails. Copy to .github/workflows/kit-alert.yml, a file
+# of its own, and replace every <placeholder>. It needs scripts/alert-failure.sh on the default branch.
+#
+# A scheduled run that fails alerts at once. A push that fails alerts when the push before it on that branch failed too. The alert
+# is an issue named after the workflow and the branch; the next failure comments on it, and a person closes it.
+#
+# workflow_run runs the default branch's copy of this file with a token that may write. So it checks out the default branch only
+# (no ref), runs no code of the run it reports, and reads every value of that run from the environment, never inside a run: line.
+
+name: Kit alert
+
+on:
+  workflow_run:
+    # The names of the workflows nobody watches: the checks (scheduled and push runs) and the release.
+    workflows: [Kit checks, <name of the release workflow, for example Kit release>]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  issues: write
+
+jobs:
+  alert:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@<40-character commit sha of the release the project pins> # <release, for example v7.0.1>
+      - run: bash scripts/alert-failure.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ALERT_EVENT: ${{ github.event.workflow_run.event }}
+          ALERT_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          ALERT_NAME: ${{ github.event.workflow_run.name }}
+          ALERT_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          ALERT_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          ALERT_WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
+          ALERT_RUN_NUMBER: ${{ github.event.workflow_run.run_number }}

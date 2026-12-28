@@ -37,7 +37,7 @@
 # the guard of this file is advice (04-guards.md C4, point 22).
 #
 # Required status checks (Settings, Branches, the rule of the main branch and of every other deploying branch): require
-# checks-result, backend-tests, frontend-tests and smoke, not the four "checks (<part>)" names. A new part of PARTS is then
+# checks-result, backend-tests, frontend-tests, smoke and release-build, not the four "checks (<part>)" names. A new part of PARTS is then
 # required without anyone editing the rule, and a name can be picked only after it ran once (open a draft pull request first).
 # Unenforced mode: a private repository on a free plan has no branch protection, no ruleset and no enforced code owners (the API
 # answers 403 "Upgrade to GitHub Pro", observed on one repository). Nothing then stops a merge, so the lead merges only when
@@ -52,7 +52,7 @@
 # repository (a Dockerfile under docker/ci/), publish it to a registry the runner can read, take its digest from the registry
 # (the page of the package, or "docker buildx imagetools inspect <image>:<tag>") and write image: <name>@sha256:<digest>. The
 # guard fails a container without a digest. The dependency bot (templates/tool-configs.md) keeps the digest current.
-#   What the image must hold: bash, git 2.18 or newer (older, or none: actions/checkout falls back to a download without history
+#   What the image must hold: shellcheck (the task "Script lint"), bash, git 2.18 or newer (older, or none: actions/checkout falls back to a download without history
 #   and fetch-depth: 0 does nothing), curl, tar, sha256sum (coreutils), ca-certificates, a glibc distribution (Debian or Ubuntu;
 #   an Alpine image is a known trouble spot for the runner's own Node, UNVERIFIED), and for the scheduled job gh (the job
 #   installs a pinned one when the image has none).
@@ -88,6 +88,9 @@
 # set cancel-in-progress to  github.event_name == 'pull_request' && github.event.action != 'edited'  (an edit then queues).
 # Step 9 of the program adds to backend-tests, on pull requests only: bash scripts/mutation.sh --changed (CHECK_BASE is set).
 # A project without a database leaves the services blocks and DB_HOST out.
+
+# A scheduled run or a push that fails is watched by nobody: ci/github-actions-alert.yml, a file of its own, reports it.
+# A host that cannot require checks releases through ci/github-actions-release.yml, which refuses a pull request that was not green.
 
 # Speed (04-guards.md C4, "CI speed"): cache the dependency directories and downloaded tools by the hash of the lock file,
 # keep the analyser's result cache between builds (not the type-aware lint cache), run independent jobs side by side, and
@@ -157,6 +160,18 @@ jobs:
           tar -xzf gitleaks.tgz gitleaks
           install -m 0755 gitleaks /usr/local/bin/gitleaks
           rm gitleaks.tgz gitleaks
+      # actionlint for the task "Script lint" of the same part; shellcheck is on the hosted runner image and in the CI image.
+      - name: Install actionlint
+        if: matrix.part == 'repo'
+        env:
+          ACTIONLINT_VERSION: <version, for example 1.7.7>
+          ACTIONLINT_SHA256: <sha256 of the linux_amd64 tarball, copied from actionlint_<version>_checksums.txt of that release>
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - run: bash scripts/checks.sh --part ${{ matrix.part }}
 
   checks-result:
@@ -185,6 +200,17 @@ jobs:
         with:
           fetch-depth: 0
       - run: <install dependencies from the lock file>
+      - name: Install actionlint
+        if: matrix.part == 'repo'
+        env:
+          ACTIONLINT_VERSION: <version, for example 1.7.7>
+          ACTIONLINT_SHA256: <sha256 of the linux_amd64 tarball, copied from actionlint_<version>_checksums.txt of that release>
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - run: bash scripts/checks.sh --main --part ${{ matrix.part }}
 
   backend-tests:
@@ -268,6 +294,20 @@ jobs:
       - run: <boot the stack with seeded data and the production drivers (cache store, queue, database engine)>
       - run: <smoke suite command, in a browser where the project has a frontend, after installing that browser at a pinned version>
 
+  # The release build on every pull request: the same file the release pipeline runs (ci/github-actions-release.yml), so a build step
+  # that breaks, breaks before the merge. It builds, boots the SSR bundle alone, checks the budgets and scans the artifact.
+  release-build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: <maximum minutes>
+    container:
+      image: <image name>@sha256:<digest> # the project's CI image, or a public image of its PHP version; see THE IMAGE above
+    steps:
+      - uses: actions/checkout@<40-character commit sha of the release the project pins> # <release, for example v7.0.1>
+        with:
+          fetch-depth: 0
+      - run: bash scripts/release-build.sh
+
   scheduled:
     if: github.event_name == 'schedule'
     runs-on: ubuntu-24.04
@@ -309,5 +349,15 @@ jobs:
           tar -xzf gh.tgz --strip-components=2 "gh_${GH_VERSION}_linux_amd64/bin/gh"
           install -m 0755 gh /usr/local/bin/gh
           rm gh.tgz gh
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: <version, for example 1.7.7>
+          ACTIONLINT_SHA256: <sha256 of the linux_amd64 tarball, copied from actionlint_<version>_checksums.txt of that release>
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - run: bash scripts/checks.sh --scheduled
       - run: bash scripts/mutation.sh

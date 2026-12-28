@@ -74,6 +74,17 @@ final class CiRunnerExamples
                       tar -xzf gitleaks.tgz gitleaks
                       sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
                       rm gitleaks.tgz gitleaks
+                  - name: Install actionlint
+                    if: matrix.part {is} 'repo'
+                    env:
+                      ACTIONLINT_VERSION: 1.7.7
+                      ACTIONLINT_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+                      echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+                      tar -xzf actionlint.tgz actionlint
+                      sudo install -m 0755 actionlint /usr/local/bin/actionlint
+                      rm actionlint.tgz actionlint
                   - run: bash scripts/checks.sh --part ${{ matrix.part }}
 
               checks-result:
@@ -109,6 +120,17 @@ final class CiRunnerExamples
                       node-version-file: .nvmrc
                   - run: composer install
                   - run: npm ci
+                  - name: Install actionlint
+                    if: matrix.part {is} 'repo'
+                    env:
+                      ACTIONLINT_VERSION: 1.7.7
+                      ACTIONLINT_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+                      echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+                      tar -xzf actionlint.tgz actionlint
+                      sudo install -m 0755 actionlint /usr/local/bin/actionlint
+                      rm actionlint.tgz actionlint
                   - run: bash scripts/checks.sh --main --part ${{ matrix.part }}
 
               backend-tests:
@@ -189,6 +211,24 @@ final class CiRunnerExamples
                   - run: php artisan serve --env=ci &
                   - run: npx playwright test
 
+              release-build:
+                if: github.event_name {is} 'pull_request'
+                runs-on: ubuntu-24.04
+                timeout-minutes: 20
+                steps:
+                  - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v7.0.1
+                    with:
+                      fetch-depth: 0
+                  - uses: shivammathur/setup-php@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb # v2
+                    with:
+                      php-version: '8.4'
+                      extensions: mbstring, pdo_pgsql
+                      tools: composer:v2
+                  - uses: actions/setup-node@cccccccccccccccccccccccccccccccccccccccc # v7.1.0
+                    with:
+                      node-version-file: .nvmrc
+                  - run: bash scripts/release-build.sh
+
               scheduled:
                 if: github.event_name {is} 'schedule'
                 runs-on: ubuntu-24.04
@@ -225,6 +265,16 @@ final class CiRunnerExamples
                       node-version-file: .nvmrc
                   - run: composer install
                   - run: npm ci
+                  - name: Install actionlint
+                    env:
+                      ACTIONLINT_VERSION: 1.7.7
+                      ACTIONLINT_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+                      echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+                      tar -xzf actionlint.tgz actionlint
+                      sudo install -m 0755 actionlint /usr/local/bin/actionlint
+                      rm actionlint.tgz actionlint
                   - run: bash scripts/checks.sh --scheduled
                   - run: bash scripts/mutation.sh
             YAML . "\n");

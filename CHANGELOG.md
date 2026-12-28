@@ -8,16 +8,22 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 
 ## [Unreleased]
 
-Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`.
+Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `doctor.sh`. New scripts: `script-lint.sh`, `release-gate.sh`, `artifact-scan.sh`, `ssr-selfcontained.mjs`, `bundle-budget.mjs`, `names-stable.mjs`, `alert-failure.sh`, `release-build.sh`.
 
 ### Added
 - `ci-ratchets.sh`: 28 rows for the ways to weaken a check (coverage thresholds, test includes, excludes, timeouts and strictness, analyser paths, excludes and includes, `tsconfig` lists and flags, formatter and unused-code ignores, secret-scan ignores, audit and package overrides, shell and workflow lint disables, exemption lists in guards), the method `sum`, and the config keys `TEST_RUNNER_CONFIG`, `FRONTEND_TEST_CONFIG`, `FORMATTER_IGNORE`, `UNUSED_CONFIG`, `SECRET_SCAN_IGNORE`, `SECRET_SCAN_CONFIG`, `JS_MANIFEST`, `GUARD_PATHS`. A project's table is its own: it takes the rows it wants, and each passes as a new row in the pull request that adds it.
 - `debt-dashboard.sh`: `HELD_ROWS`, the rows that hold the size of a config and that `--final` does not fail.
+- `tools/script-lint.sh`: shellcheck and actionlint with a shrink-only baseline, the task `Script lint` of the `repo` part.
+- `tools/release-gate.sh` and `ci/github-actions-release.yml`: a release refuses a commit whose pull request was not green.
+- `tools/artifact-scan.sh`, `tools/ssr-selfcontained.mjs`, `tools/bundle-budget.mjs` (with `bundle-budgets.json`) and `tools/names-stable.mjs`: checks of the built artifact and assets.
+- `ci/release-build.sh`: the release build steps, run on every pull request by the new `release-build` job of the pipeline skeletons.
+- `tools/alert-failure.sh` and `ci/github-actions-alert.yml`: a failed scheduled run, or two failed pushes in a row, reaches someone.
 
 ### Changed
 - `GUARDED_FILES` and `ci/CODEOWNERS.example` cover the configs that decide what a check sees, the baselines and the manifests: changing one now needs `[ratchet: script] <reason>`. A project that set its own `GUARDED_FILES` adds them by hand.
 - The new `max` rows are in `OVERRIDE_AT_ZERO`.
 - `--head` says on standard error that it compares nothing.
+- `ci/checks.sh` has the task `Script lint`; `keyed-baseline.sh` has the format `lint`; `doctor.sh` compares the new scripts; the CI image example holds `shellcheck`. A project that upgrades adds `script-lint.sh`, installs `shellcheck` and `actionlint`, writes the baseline once with `bash scripts/script-lint.sh --init`, and requires the check `release-build`.
 
 ### Fixed
 - `ci-ratchets.sh` stopped with exit 128 and no message when the merge base had the script and no `kit-config.sh`.
@@ -27,6 +33,7 @@ Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`.
 - The self-test failed when two rows excluded the same file.
 - A table of the merge base in an older form was not read, so every row was new.
 - A `block` row over a folder counted the folder's listing, so it counted nothing.
+
 - `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
 
 ## [0.14.0] - 2026-12-09
