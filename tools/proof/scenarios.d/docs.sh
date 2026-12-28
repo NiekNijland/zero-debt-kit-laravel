@@ -43,10 +43,10 @@ docx_rows() {
     script=$(awk "/^    cat <<'TABLE'\$/ { inside = 1; next } /^TABLE\$/ { inside = 0 } inside && NF { print \$1 }" "$dir/tools/ci-ratchets.sh" | sort)
     echo "README names $(printf '%s\n' "$readme" | grep -c .) rows, the script table $(printf '%s\n' "$script" | grep -c .)"
     for name in $script; do
-        printf '%s\n' "$readme" | grep -qx -- "$name" || { echo "not in the README tables: $name"; missing=1; }
+        grep -qx -- "$name" <<< "$readme" || { echo "not in the README tables: $name"; missing=1; }
     done
     for name in $readme; do
-        printf '%s\n' "$script" | grep -qx -- "$name" || { echo "not in the script table: $name"; missing=1; }
+        grep -qx -- "$name" <<< "$script" || { echo "not in the script table: $name"; missing=1; }
     done
     return "$missing"
 }
