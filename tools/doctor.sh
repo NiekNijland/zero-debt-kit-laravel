@@ -84,12 +84,12 @@ PROJECT=$(cd "$PROJECT" && pwd)
 SDIR="$PROJECT/$SCRIPTS_DIR"
 [ -d "$SDIR" ] || { echo "Doctor: $SDIR does not exist: the project has no kit scripts installed" >&2; exit 64; }
 
-# name:required (1) or optional (0). The kit path of a name is ci/ for checks.sh and prepush.sh, tools/ for the others.
-NAMES="ci-ratchets.sh:1 debt-dashboard.sh:1 ci-commit-messages.sh:1 ci-parallel.sh:1 keyed-baseline.sh:0 audit-gate.sh:0 mutation.sh:0 checks.sh:1 prepush.sh:0 kit-config.sh:1 doctor.sh:0"
+# name:required (1) or optional (0). The kit path of a name is ci/ for checks.sh, prepush.sh and release-build.sh, tools/ for the others.
+NAMES="ci-ratchets.sh:1 debt-dashboard.sh:1 ci-commit-messages.sh:1 ci-parallel.sh:1 keyed-baseline.sh:0 audit-gate.sh:0 mutation.sh:0 checks.sh:1 prepush.sh:0 kit-config.sh:1 doctor.sh:0 script-lint.sh:1 release-gate.sh:0 artifact-scan.sh:0 alert-failure.sh:0 release-build.sh:0 ssr-selfcontained.mjs:0 bundle-budget.mjs:0 names-stable.mjs:0"
 
 kit_path() {
     case "$1" in
-        checks.sh | prepush.sh) echo "ci/$1" ;;
+        checks.sh | prepush.sh | release-build.sh) echo "ci/$1" ;;
         *) echo "tools/$1" ;;
     esac
 }
@@ -283,6 +283,14 @@ table_lines() { # table_lines <file>: the rows of the ratchet table, as written
 }
 
 has_table() { grep -q "^    cat <<'TABLE'\$" "$1"; }
+# parses <script name> <file>: the merged file is read by the interpreter of its name.
+parses() {
+    case "$1" in
+        *.mjs) node --input-type=module --check < "$2" 2> /dev/null ;;
+        *) bash -n "$2" 2> /dev/null ;;
+    esac
+}
+
 has_block() { grep -q '^# >>> config' "$1" && grep -q '^# <<< config' "$1"; }
 
 extra_lines() { # extra_lines <file>: the rows of the EXTRA fixture of ci-ratchets.sh (the rows tools/README.md "Adding a row" names)
@@ -786,7 +794,7 @@ if [ "$APPLY" -eq 1 ]; then
             [ ! -x "$pfile" ] || chmod +x "$tmpf"
             OWNED_FILE=""
             [ ! -s "$TMP/owned.$name" ] || OWNED_FILE="$TMP/owned.$name"
-            if ! normalize "$TMP/kit/$name.taskkeys" < "$tmpf" | cmp -s - "$TMP/kit/$name" || ! bash -n "$tmpf" 2> /dev/null; then
+            if ! normalize "$TMP/kit/$name.taskkeys" < "$tmpf" | cmp -s - "$TMP/kit/$name" || ! parses "$name" "$tmpf"; then
                 echo "Doctor: the merged $SCRIPTS_DIR/$name did not verify (body differs from the kit's or does not parse): left unchanged" >&2
                 rm -f "$tmpf"
                 FAILED=1
