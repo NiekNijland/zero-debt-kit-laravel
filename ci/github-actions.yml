@@ -52,7 +52,7 @@
 # repository (a Dockerfile under docker/ci/), publish it to a registry the runner can read, take its digest from the registry
 # (the page of the package, or "docker buildx imagetools inspect <image>:<tag>") and write image: <name>@sha256:<digest>. The
 # guard fails a container without a digest. The dependency bot (templates/tool-configs.md) keeps the digest current.
-#   What the image must hold: bash, git 2.18 or newer (older, or none: actions/checkout falls back to a download without history
+#   What the image must hold: shellcheck (the task "Script lint"), bash, git 2.18 or newer (older, or none: actions/checkout falls back to a download without history
 #   and fetch-depth: 0 does nothing), curl, tar, sha256sum (coreutils), ca-certificates, a glibc distribution (Debian or Ubuntu;
 #   an Alpine image is a known trouble spot for the runner's own Node, UNVERIFIED), and for the scheduled job gh (the job
 #   installs a pinned one when the image has none).
@@ -200,6 +200,17 @@ jobs:
         with:
           fetch-depth: 0
       - run: <install dependencies from the lock file>
+      - name: Install actionlint
+        if: matrix.part == 'repo'
+        env:
+          ACTIONLINT_VERSION: <version, for example 1.7.7>
+          ACTIONLINT_SHA256: <sha256 of the linux_amd64 tarball, copied from actionlint_<version>_checksums.txt of that release>
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - run: bash scripts/checks.sh --main --part ${{ matrix.part }}
 
   backend-tests:
@@ -338,5 +349,15 @@ jobs:
           tar -xzf gh.tgz --strip-components=2 "gh_${GH_VERSION}_linux_amd64/bin/gh"
           install -m 0755 gh /usr/local/bin/gh
           rm gh.tgz gh
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: <version, for example 1.7.7>
+          ACTIONLINT_SHA256: <sha256 of the linux_amd64 tarball, copied from actionlint_<version>_checksums.txt of that release>
+        run: |
+          curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+          tar -xzf actionlint.tgz actionlint
+          install -m 0755 actionlint /usr/local/bin/actionlint
+          rm actionlint.tgz actionlint
       - run: bash scripts/checks.sh --scheduled
       - run: bash scripts/mutation.sh
