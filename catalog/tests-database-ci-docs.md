@@ -1,6 +1,6 @@
 # Catalog: tests, database, CI and dependencies, docs
 
-The test and database tables are the PHP and SQL form; the CI, translation and docs tables are technique-neutral.
+The test and database tables are the PHP and SQL form, with a block for a document database; the CI, translation and docs tables are technique-neutral.
 
 Every project converges to these patterns; code that differs is debt (`01-principles.md`, "Who decides what"). Counts are text matches in tracked files, run from the repository root on the main branch. The Guard column reads as in `catalog/backend-laravel.md` ("Reading the Guard column"): a file name is the worked example in the starter, written in Pest; the written rules of that example are in its `tests/AGENTS.md`.
 
@@ -172,6 +172,18 @@ These rows are for a SQL database, with the form per engine. The starter is on P
 | Encrypted columns | every column that holds a secret or personal data the profile lists has an encrypted cast, and the list of such columns is a register | the same | the same | `git grep -nE "'encrypted" -- app/Models \| wc -l`, against the register | a register guard (`04-guards.md` C1): a listed column without the cast fails, and so does an encrypted cast that is not listed |
 
 Before a foreign-key migration deploys, the owner runs orphan checks on production data (read-only) and fixes what they find.
+
+## Document database
+
+For a document store (the examples are MongoDB with Laravel). The rows "Tests on the production engine", "Migrations" and "Soft-deleted rows" above hold here too; the schema rows do not, because the engine checks no shape, key or reference. No worked example in the starter (`docs/starter-variants.md`).
+
+| Task | The one way | Count the old way | Guard |
+| --- | --- | --- | --- |
+| Index contract | every index of every collection is declared in one place in the code, and the code creates it; no index made by hand on a server. A foreign-key-like field has its index declared like any other: none appears by itself, and a unique rule exists only as a unique index | indexes on the server that the code does not declare, and the reverse; fields filtered on without an index | a test that builds the indexes on an empty test database and compares the engine's list with the declared one, both ways; the `explain` test ("Hot queries") |
+| Expiring documents | an expiry index on a field that holds a date; a document with anything else in that field is never removed. The server's own clock drives it, in passes about a minute apart: a frozen or travelled test clock does not, so a test asserts the index and the stored value, never that a document disappeared | expiry fields written as strings or numbers; tests that wait for removal | the index contract test; a test of the stored type |
+| Raw collection access | only in the data layer: a raw call or pipeline passes the model by, so no global scope, cast, soft-delete filter or key conversion applies, and each filter it needs is written in it | `git grep -nE 'raw\(\|getCollection\(' -- app` | a banned-call rule that allows the calls in the data layer only |
+| Empty object and empty list | the language writes an empty array as a list: a value that must be a document (an empty sub-document, an empty `$match`) is written as an object (`(object) []`), and a field has one of the two shapes for every document | writes of `[]` to fields that hold documents; collections where one field has both types (a query on the engine's type operator) | a test that writes the empty case and reads the stored type |
+| Identifier types | one stored type per reference, the engine's own id type or a string, written the same way everywhere: the query builder converts a 24-character hex string to an object id for the key, a raw filter does not, and a filter of the wrong type matches nothing without an error. Identifiers that look like numbers turn into integers as array keys, so cast them back before a `whereIn` | stored types per reference field (the engine's type operator); raw filters on `_id` with a string | a test per reference that stores and finds through the same path; review for raw filters |
 
 ## CI and dependencies
 
