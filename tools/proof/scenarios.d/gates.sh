@@ -280,3 +280,20 @@ check RB02 "release-build: a task that fails, also inside a pipe, stops the run 
 check RB03 "release-build: nothing after the failed task ran" 0 '^installed built ssr $' "$SHELL_BIN" -c "tr '\n' ' ' < '$RB/steps'"
 edit "$RB/scripts/release-build.sh" 's/^    "Bundle budgets::.*$/    "Bundle budgets::true"/'
 check RB04 "release-build: every task in order, and the artifact name reaches the tasks" 0 'every task passed' "$SHELL_BIN" -c "cd '$RB' && : > steps && bash scripts/release-build.sh && grep -q '^artifact.tar.gz$' steps"
+
+# ---------------------------------------------------------------- doctor.sh and the files above
+# A copy of the kit without its history, so the doctor does not search commits for the drifted body.
+DG="$GT/doctor"
+mkdir -p "$DG/kit" "$DG/p/scripts"
+cp -R "$KIT/tools" "$KIT/ci" "$DG/kit/"
+git init -q -b main "$DG/p"
+for f in ci-ratchets.sh debt-dashboard.sh ci-commit-messages.sh ci-parallel.sh kit-config.sh script-lint.sh release-gate.sh artifact-scan.sh alert-failure.sh ssr-selfcontained.mjs bundle-budget.mjs names-stable.mjs; do cp "$KIT/tools/$f" "$DG/p/scripts/"; done
+cp "$KIT/ci/checks.sh" "$KIT/ci/release-build.sh" "$DG/p/scripts/"
+dg() { "$SHELL_BIN" "$DG/kit/tools/doctor.sh" --kit "$DG/kit" --project "$DG/p" "$@"; }
+check DG01 "doctor: the new scripts of ci/ and tools/ are compared" 0 'names-stable\.mjs +identical' dg
+edit "$DG/p/scripts/names-stable.mjs" 's/Stable names:/Stable name:/'
+check DG02 "doctor: an edited .mjs tool is reported" fail 'names-stable\.mjs +body-differs' dg
+dg --upgrade-plan --apply > "$DG/apply.out" 2>&1
+check DG03 "doctor --apply: the .mjs tool gets the kit's body back, parsed by node and not by bash" 0 '^same$' "$SHELL_BIN" -c "cmp '$DG/p/scripts/names-stable.mjs' '$DG/kit/tools/names-stable.mjs' && echo same"
+command rm "$DG/p/scripts/script-lint.sh"
+check DG04 "doctor: a missing script-lint.sh is a divergence, checks.sh calls it" fail 'script-lint\.sh +missing' dg
