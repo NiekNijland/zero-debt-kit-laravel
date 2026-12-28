@@ -8,6 +8,15 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 
 ## [Unreleased]
 
+### Added
+- `tools/script-lint.sh`: shellcheck and actionlint with a shrink-only baseline, the task `Script lint` of the `repo` part.
+- `tools/release-gate.sh` and `ci/github-actions-release.yml`: a release refuses a commit whose pull request was not green.
+- `tools/artifact-scan.sh`, `tools/ssr-selfcontained.mjs`, `tools/bundle-budget.mjs` (with `bundle-budgets.json`) and `tools/names-stable.mjs`: checks of the built artifact and assets.
+- `ci/release-build.sh`: the release build steps, run on every pull request by the new `release-build` job of the pipeline skeletons.
+- `tools/alert-failure.sh` and `ci/github-actions-alert.yml`: a failed scheduled run, or two failed pushes in a row, reaches someone.
+
+### Changed
+- `ci/checks.sh` has the task `Script lint`; `keyed-baseline.sh` has the format `lint`; `doctor.sh` compares the new scripts; the CI image example holds `shellcheck`. A project that upgrades adds `script-lint.sh`, installs `shellcheck` and `actionlint`, writes the baseline once with `bash scripts/script-lint.sh --init`, and requires the check `release-build`.
 - `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
 
 ## [0.14.0] - 2026-12-09
