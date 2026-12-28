@@ -106,6 +106,7 @@ When the base moves under an open program PR, the lead:
 ## 8. Waiting and control
 
 - A pipeline is started single-shot: never a shell fallback (`|| curl ...`) that can start a second run, never two runs on one branch at once (they can stop each other). A pull-request pipeline needs a pull request: on a branch without one it starts no steps. A throwaway draft pull request with empty commits, no reviewers and deleted after, is the way to get repeated runs (the flake sweep) without touching a real one.
+- **A check and the merge it allows are two commands.** In one line (`checks ; merge`, or a wait piped into a command that always succeeds) a red result still merges, because the exit status is that of the last command: a wait that ends in `echo` exits 0. Read the result, then merge.
 - No polling loop on an output file. Wait on the exit notification of the command or agent, with the timeout of the tool that starts it.
 - A CI watch started before the checks exist exits at once: start it after they appear.
 - On a shared or slow runner a push can cancel a running build: fewer and larger pushes, no extra builders to fill the wait. In a shared container, stop only the process ids you started; never kill by name.

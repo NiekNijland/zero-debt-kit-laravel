@@ -44,6 +44,28 @@ Moving functions or files into namespaced classes breaks four things that no ana
 - test code bound to a namespace breaks when namespaces merge: a native-function shadow (a function declared in the namespace of the code under test, so a test can make `tempnam` fail) stops applying, and two namespaces that both defined the same shadow must be merged into one function that honours both flags (`git grep -nE '^namespace App' -- tests/Support | grep -v Architecture`);
 - the depth of `__DIR__` arithmetic is computed from the map (old and new segment counts), so the list of files to read is exact; a path built from an old folder name as a string is found by grepping every script and config for the folder names the move removes (a category exclusion by folder name dies with the folder: exclude by class name).
 
+## Reading real data and printing
+
+These hold for every one-off command, also a read-only one.
+
+- **A filter on a value that is `null` matches every row where the column is empty**: `where('column', $value)` with `$value` null becomes `where column is null`, and on a big table the result does not fit in memory. A command-line process often has no memory limit (some distributions ship it that way), so it takes the whole host with it. Check the value first, put a `limit()` on every exploratory read and set a memory limit on the command.
+- **A database command with an empty or missing connection address connects to a local server and answers**, so a number from the wrong database looks real. Write the variable as `"${DATABASE_URL:?}"`, so an unset one stops the command, and read the server's identity (host name, replica set, database name) before you trust a result.
+- **Do not "mask" a secrets file with a text filter**: a value that spans lines, or a line the pattern does not expect, prints in full. Show key names only, read by a parser of that format, or ask the owner to read the value.
+
+## Queues, logs and deploys
+
+- **A framework upgrade without the matching version of the queue dashboard package** can crash every worker while the site answers 200. The two are updated together, and the smoke suite's one write queues a job that a real worker processes (`catalog/tests-database-ci-docs.md`, "Smoke suite").
+- **A process supervisor that restarts its own service can leave the old workers running**, with old code and no owner. After a handover, look for worker processes of the old release several times, not once: a graceful stop takes a while, so both sets exist for a short time on a healthy deploy too.
+- **Context-carrying log lines fill a disk**: `['exception' => $e]` writes the whole trace, and an expected error that happens often writes it often. Every log channel has a retention period and something that prunes it, and an expected error is not logged at that level.
+- **Noise uses up the error tracker's quota**, and after that the real error is not recorded. Report only what someone will act on, give each environment its own quota or project, and alert when events are dropped.
+
+## Small traps
+
+- Two copies of a frontend core package in the lock file (one bumped alone, its siblings pinning the old one) split what must be one: a type augmentation or a context then misses in silence. After a bump, `npm ls <package>` shows one version.
+- A preview or acceptance build that reports as production pollutes the tracker's data and alerts: the environment name is set at run time by each environment, never built in.
+- A JavaScript `true` in a query string arrives as the text `"true"`, which the `boolean` validation rule rejects (it accepts `true`, `false`, `1`, `0`, `"1"` and `"0"`): send `1` or `0`.
+- A content security policy blocks a browser request to another host with nothing on the page, only a console line: the smoke suite fails on console errors with the policy on, and the request goes through the backend instead of widening the policy.
+
 ## Strict models
 
 Read first whether the strictness is already on (`05-program.md` D2, step 4, "Strict models, the recording commit", says what to check). Switching the framework's model strictness on in an application that already runs throws in every code path that lazy-loads a relation, fills an attribute that is not fillable, or reads a column the query did not select, and the tests cover only some of those paths. In production two of the three throw as well. So the switches never arrive as throwing checks:
@@ -74,6 +96,8 @@ Read first whether the strictness is already on (`05-program.md` D2, step 4, "St
 A project that has a bot that commits fixes (kept or not yet decided in step 1) meets one more trap: the bot puts imports and markers at different positions per branch, which gives duplicate imports (fatal) after a merge. Take the base's version of every file the bot touched that the PR does not really change, and grep for duplicate imports after every merge.
 
 ## Checks and tooling
+
+- A report mode is not a pass: `bash scripts/ci-ratchets.sh --head` prints the counts of one commit and compares nothing, and exits 0 over any number. Only a plain run compares with the base.
 
 - CI that passes thousands of file names in one environment variable fails with "argument list too long": write the list to a file and pass the file.
 - After deletions, the lead runs the full analysis, the refactoring dry run and the formatter check before the push: a scoped analysis misses references to deleted classes in config allowlists.
