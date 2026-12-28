@@ -189,6 +189,12 @@ check_php WK49 "a tagged weakening passes, also for a new row at 0" 0 '^secret-s
 branch wk-final
 check_php WK50 "--final does not fail a row that holds the size of a config" fail '^ratchet +format-ignores +1 +- +held \(a config' dashboard --final --offline
 
+branch wk-final2
+mkdir -p tests/Support/Architecture
+printf '<?php\n\nfinal class Guard\n{\n    private const array ALLOWED = ["app/a.php"];\n}\n' > tests/Support/Architecture/Guard.php
+commit "PROJ-6 chore: a guard with its list"
+check_php WK50b "--final holds the exemption list a guard already has" fail '^ratchet +guard-exemptions +1 +- +held \(a config' dashboard --final --offline
+
 # ---------------------------------------------------------------- tool configs are guarded files
 branch wk-guard
 printf '    reportAnyTypeWideningInVarTag: true\n' >> phpstan.neon

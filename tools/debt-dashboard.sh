@@ -44,8 +44,8 @@ DOCS_MAX_AGE_DAYS=180
 SHRINK_ONLY="comments test-doubles event-fake-all"
 # Ratchet rows that hold the size of a config, not debt: a healthy project has entries in them (test files left out of coverage, the
 # guard group left out of the test step, one local include of the analyser, skipLibCheck, a generated file the formatter skips, a
-# negated glob of the unused-code tool, a disabled line of a shell lint). --final does not fail them; each still only goes down.
-HELD_ROWS="frontend-test-excludes test-runner-flags analyser-local-includes tsconfig-flags-off format-ignores unused-code-off ci-lint-disable"
+# negated glob of the unused-code tool, a disabled line of a shell lint, the list a lint rule of the project keeps). --final does not fail them; each still only goes down.
+HELD_ROWS="frontend-test-excludes test-runner-flags analyser-local-includes tsconfig-flags-off format-ignores unused-code-off ci-lint-disable guard-exemptions"
 # What the min row analyser-switches must reach: the number of switches the catalog names, added up over the configs that hold
 # them (the example: 7 in phpstan.neon and 11 in tsconfig.json). --final fails the row below this number, and without a number.
 ANALYSER_SWITCHES_TARGET=18
