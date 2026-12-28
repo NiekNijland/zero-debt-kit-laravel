@@ -6,7 +6,8 @@
 #
 #   ALERT_EVENT=schedule ALERT_CONCLUSION=failure ALERT_NAME=... ALERT_BRANCH=... ALERT_RUN_URL=... bash scripts/alert-failure.sh
 #
-# A failed scheduled run alerts at once. A failed push alerts when the run before it on the same branch failed too (two in a row);
+# A failed scheduled run alerts at once. A failed push alerts when a neighbouring completed run on the same branch failed too:
+# the one before it, or the one after it, because of two runs side by side the newer can fail first (two in a row);
 # that history is read only where ALERT_WORKFLOW_ID, ALERT_RUN_NUMBER and GITHUB_REPOSITORY are set. Without it, or when it cannot
 # be read, the failure alerts: a missed alert is the defect this script exists for.
 #
@@ -68,12 +69,14 @@ if [ "$at_once" -eq 0 ]; then
         PREVIOUS=""
         if RUNS=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$ALERT_WORKFLOW_ID/runs?branch=$BRANCH_QUERY&event=$ALERT_EVENT&status=completed&per_page=50"); then
             PREVIOUS=$(jq -r --argjson number "$ALERT_RUN_NUMBER" '
-                [ .workflow_runs[] | select(.run_number < $number and .conclusion != "cancelled" and .conclusion != "skipped") ]
-                | if length == 0 then "none" else (max_by(.run_number) | .conclusion) end' <<< "$RUNS") || PREVIOUS=""
+                [ .workflow_runs[] | select(.conclusion != "cancelled" and .conclusion != "skipped") ] as $runs
+                | [ ($runs | map(select(.run_number < $number)) | max_by(.run_number)), ($runs | map(select(.run_number > $number)) | min_by(.run_number)) ]
+                | map(select(. != null) | .conclusion)
+                | if any(.[]; . != "success" and . != "neutral") then "failed" else "passed" end' <<< "$RUNS") || PREVIOUS=""
         fi
         case "$PREVIOUS" in
             "") ;;
-            success | neutral | none)
+            passed)
                 echo "Alert: the first failed $ALERT_EVENT run on $ALERT_BRANCH; the alert comes when the next one fails too."
                 exit 0
                 ;;

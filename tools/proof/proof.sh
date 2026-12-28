@@ -10,6 +10,11 @@
 # files or commits) still runs, silently and uncounted, so a filtered run gives the verdicts of the full run. When the selected
 # scenarios live only in scenario files that do not need the fixtures of this file ("# proof-needs: main" is not in their head),
 # those fixtures are not built.
+# A full run is split over PROOF_JOBS processes (default: the number of processors, at most 6; PROOF_JOBS=1 runs one). Each process
+# runs its own scenario files in its own folder (PROOF_SHARD=<i>/<n>); a file is never split. A part that needs the fixtures of
+# this file but does not own its checks builds them and runs only the checks of PROOF_STEPS, silently. A part without a summary
+# line fails the run, and so does a scenario that ran but that PROOF_LIST does not print, or the other way around. PROOF_ONLY and
+# PROOF_AUDIT run in one process.
 # PROOF_LIST=1 prints the scenario ids (loop variables expanded) and runs nothing. PROOF_AUDIT=1 records which checks change the
 # scratch tree (proof-steps-<label>.txt): the ids for PROOF_STEPS. Without any of them, every scenario runs.
 # Scenario ids are unique: a duplicate stops every run with exit 1. The exit status is 0 when no scenario that ran was wrong.
@@ -32,12 +37,13 @@ proof_ids() {
                 LIST[v] = words
                 next
             }
-            /^[[:space:]]*(check_php|check|message_case|tx_message)[[:space:]]+"?[A-Za-z0-9_$-]+/ {
+            /^[[:space:]]*(check_php|check|check_ruby|message_case|tx_message|wk_case|wk_weaken|sh_case|[$]run)[[:space:]]+"?[A-Za-z0-9_.$-]+/ {
                 line = $0
-                sub(/^[[:space:]]*(check_php|check|message_case|tx_message)[[:space:]]+"?/, "", line)
-                match(line, /^[A-Za-z0-9_$-]+/)
+                if ($1 == "sh_case") sub(/^[[:space:]]*sh_case[[:space:]]+[^[:space:]]+[[:space:]]+"?/, "", line)
+                else sub(/^[[:space:]]*(check_php|check|check_ruby|message_case|tx_message|wk_case|wk_weaken|[$]run)[[:space:]]+"?/, "", line)
+                match(line, /^[A-Za-z0-9_.$-]+/)
                 id = substr(line, 1, RLENGTH)
-                if (id ~ /^[$][0-9@*]*$/) next
+                if (id ~ /^[$]/) next
                 dollar = index(id, "$")
                 if (dollar == 0) { print file "\t" id; next }
                 name = substr(id, dollar + 1)
@@ -65,10 +71,158 @@ if [ "${PROOF_LIST:-}" = 1 ]; then
     exit 0
 fi
 
+# proof_ran <table>: the ids of the rows of a table, sorted. ids_differ <table>: what a full run ran against what PROOF_LIST prints.
+proof_ran() {
+    awk -F' \\| ' 'NF > 1 { print $1 }' "$1" | sort -u
+}
+ids_differ() {
+    diff <(proof_ids | cut -f2 | sort -u) <(proof_ran "$1") | sed -n -E 's/^< /listed, did not run: /p; s/^> /ran, not listed: /p'
+}
+
+# summary <table> <log> <passed> <failed> <skipped> <shell>: the table, the counts and the exit status of a run.
+summary() {
+    local table="$1" log="$2" passed="$3" failed="$4" skipped="$5" differ=""
+    echo
+    echo "bash under test: $("$6" -c 'echo $BASH_VERSION')"
+    column -t -s '|' "$table" 2> /dev/null || cat "$table"
+    echo
+    echo "$passed as expected, $failed wrong, $skipped skipped (a tool they need is absent). Full output: $log"
+    if [ -n "${PROOF_ONLY:-}" ]; then
+        if [ "$((passed + failed + skipped))" -eq 0 ]; then
+            echo "Proof: PROOF_ONLY=$PROOF_ONLY selected scenarios by id but none of them ran: that is no green run." >&2
+            return 64
+        fi
+    else
+        differ=$(ids_differ "$table")
+        if [ -n "$differ" ]; then
+            printf 'Proof: the scenarios that ran are not the scenarios of the list:\n%s\n' "$differ" >&2
+            return 1
+        fi
+    fi
+    [ "$failed" -eq 0 ]
+}
+
+PROOF_SHARD="${PROOF_SHARD:-}"
+JOBS="${PROOF_JOBS:-}"
+if [ -z "$JOBS" ]; then
+    JOBS=$(getconf _NPROCESSORS_ONLN 2> /dev/null || echo 1)
+    [ "$JOBS" -le 6 ] || JOBS=6
+fi
+case "$JOBS" in
+    '' | *[!0-9]* | 0*)
+        echo "Proof: PROOF_JOBS must be a number from 1, not: $JOBS" >&2
+        exit 64
+        ;;
+esac
+
+if [ "$JOBS" -gt 1 ] && [ -z "$PROOF_SHARD${PROOF_ONLY:-}" ] && [ "${PROOF_AUDIT:-}" != 1 ]; then
+    SHELL_BIN="${1:-/bin/bash}"
+    LABEL="${2:-bash}"
+    OUT="${PROOF_OUT:-$(mktemp -d)}"
+    mkdir -p "$OUT"
+    LOG="$OUT/proof-$LABEL.log"
+    TABLE="$OUT/proof-$LABEL.table"
+    : > "$LOG"
+    : > "$TABLE"
+    trap 'kill $(jobs -p) 2> /dev/null; exit 130' INT TERM
+    part=1
+    while [ "$part" -le "$JOBS" ]; do
+        mkdir -p "$OUT/part-$LABEL-$part"
+        PROOF_SHARD="$part/$JOBS" PROOF_OUT="$OUT/part-$LABEL-$part" "$BASH" "$SELF_HERE/proof.sh" "$SHELL_BIN" "$LABEL" \
+            > "$OUT/part-$LABEL-$part/output" 2>&1 &
+        part=$((part + 1))
+    done
+    wait
+    passed=0
+    failed=0
+    skipped=0
+    broken=0
+    part=1
+    while [ "$part" -le "$JOBS" ]; do
+        dir="$OUT/part-$LABEL-$part"
+        cat "$dir/proof-$LABEL.table" >> "$TABLE" 2> /dev/null
+        cat "$dir/proof-$LABEL.log" >> "$LOG" 2> /dev/null
+        counts=$(sed -n -E 's/^([0-9]+) as expected, ([0-9]+) wrong, ([0-9]+) skipped .*/\1 \2 \3/p' "$dir/output" | tail -n 1)
+        if [ -z "$counts" ]; then
+            echo "Proof: part $part of $JOBS stopped before its summary:" >&2
+            tail -n 20 "$dir/output" >&2
+            broken=1
+        else
+            read -r part_passed part_failed part_skipped <<< "$counts"
+            passed=$((passed + part_passed))
+            failed=$((failed + part_failed))
+            skipped=$((skipped + part_skipped))
+        fi
+        part=$((part + 1))
+    done
+    summary "$TABLE" "$LOG" "$passed" "$failed" "$skipped" "$SHELL_BIN"
+    status=$?
+    [ "$broken" -eq 0 ] || status=1
+    exit "$status"
+fi
+
+# A scenario file that reads what another one builds says "# proof-after: <file>" in its head: that file, which sorts before it,
+# runs in the same process. unit_of <file>: the file that leads its unit.
+unit_of() {
+    local first
+    first=$(sed -n -E 's/^# proof-after: ([a-z0-9-]+\.sh)$/\1/p' "$SELF_HERE/scenarios.d/$1" 2> /dev/null)
+    if [ -n "$first" ]; then unit_of "$first"; else echo "$1"; fi
+}
+
+# part_files <i> <n>: the scenario files of part i of n. A file is never split: a check may read what an earlier one of its file
+# left. The files with the most ids are placed first, each in the part that has the fewest.
+part_files() {
+    local file
+    proof_ids | cut -f1 | sort | uniq -c | while read -r count file; do echo "$count $(unit_of "$file") $file"; done |
+        awk -v want="$1" -v n="$2" '
+            { size[$2] += $1; files[$2] = files[$2] " " $3 }
+            END {
+                while (1) {
+                    best = ""
+                    for (u in size) if (best == "" || size[u] > size[best] || (size[u] == size[best] && u < best)) best = u
+                    if (best == "") break
+                    part = 1
+                    for (i = 2; i <= n; i++) if (load[i] < load[part]) part = i
+                    load[part] += size[best]
+                    if (part == want) print files[best]
+                    delete size[best]
+                }
+            }' | tr ' ' '\n' | sed '/^$/d'
+}
+PART_FILES=""
+[ -z "$PROOF_SHARD" ] || PART_FILES=" $(part_files "${PROOF_SHARD%/*}" "${PROOF_SHARD#*/}" | tr '\n' ' ')"
+# The file whose checks are running now.
+CURRENT_FILE=proof.sh
+
+# proof_mine <id>: whether this process counts the scenario: PROOF_ONLY decides by the id, PROOF_SHARD by the file.
+proof_mine() {
+    if [ -n "${PROOF_ONLY:-}" ]; then
+        grep -q -E -e "$PROOF_ONLY" <<< "$1" || return 1
+    fi
+    [ -n "$PROOF_SHARD" ] || return 0
+    case "$PART_FILES" in *" $CURRENT_FILE "*) return 0 ;; *) return 1 ;; esac
+}
+
+# proof_skip <id> <scenario> <reason>: a scenario that needs what this machine lacks is counted as skipped.
+proof_skip() {
+    proof_mine "$1" || return 0
+    SKIPPED=$((SKIPPED + 1))
+    printf '%s | %s | %s | %s | %s\n' "$1" "$2" "-" "skipped: needs $3" "skipped" >> "$TABLE"
+}
+
 # The scenario files whose head says "# proof-needs: main": they use the fixtures and helpers that proof.sh builds below.
 NEEDS_MAIN=" $(grep -l '^# proof-needs: main' "$SELF_HERE"/scenarios.d/*.sh | while read -r f; do basename "$f"; done | tr '\n' ' ')"
 RUN_MAIN=1
 SELECTED_FILES=""
+if [ -n "$PROOF_SHARD" ] && [ -z "${PROOF_ONLY:-}" ]; then
+    case "$PART_FILES" in *" proof.sh "*) ;; *)
+        RUN_MAIN=0
+        for _f in $PART_FILES; do
+            case "$NEEDS_MAIN" in *" $_f "*) RUN_MAIN=1 ;; esac
+        done
+        ;;
+    esac
+fi
 if [ -n "${PROOF_ONLY:-}" ]; then
     printf '' | grep -E -e "$PROOF_ONLY" > /dev/null 2>&1
     if [ "$?" -gt 1 ]; then
@@ -88,6 +242,13 @@ if [ -n "${PROOF_ONLY:-}" ]; then
         done
         ;;
     esac
+    # A file that a selected one runs after is run too, and the fixtures it needs are built.
+    for _f in $SELECTED_FILES; do
+        _first=$(sed -n -E 's/^# proof-after: ([a-z0-9-]+\.sh)$/\1/p' "$SELF_HERE/scenarios.d/$_f" 2> /dev/null)
+        [ -n "$_first" ] || continue
+        SELECTED_FILES="$SELECTED_FILES$_first "
+        case "$NEEDS_MAIN" in *" $_first "*) RUN_MAIN=1 ;; esac
+    done
 fi
 
 # The checks that write files or commit, so that a later check reads what they leave (found with PROOF_AUDIT=1). Under PROOF_ONLY
@@ -99,6 +260,7 @@ LABEL="${2:-bash}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 KIT="${KIT:-$(cd "$HERE/../.." && pwd)}"
 OUT="${PROOF_OUT:-$(mktemp -d)}"
+mkdir -p "$OUT"
 ROOT=$(mktemp -d "$OUT/run-$LABEL-XXXXXX")
 LOG="$OUT/proof-$LABEL.log"
 TABLE="$OUT/proof-$LABEL.table"
@@ -125,7 +287,7 @@ HAVE_PHP=0
 check() {
     local id="$1" scenario="$2" want_exit="$3" want_text="$4" output status got verdict counted=1 before=""
     shift 4
-    if [ -n "${PROOF_ONLY:-}" ] && ! grep -q -E -e "$PROOF_ONLY" <<< "$id"; then
+    if ! proof_mine "$id"; then
         case " $PROOF_STEPS " in
             *" $id "*) counted=0 ;;
             *) return 0 ;;
@@ -170,7 +332,7 @@ check() {
 
 # check_php: a scenario that needs php on the PATH (the default fixture counts a NEON file). Without php it is skipped, not failed.
 check_php() {
-    if [ -n "${PROOF_ONLY:-}" ] && ! grep -q -E -e "$PROOF_ONLY" <<< "$1"; then
+    if ! proof_mine "$1"; then
         case " $PROOF_STEPS " in
             *" $1 "*) [ "$HAVE_PHP" -eq 0 ] || check "$@" ;;
         esac
@@ -322,7 +484,7 @@ build_fixture
 for script in kit-config.sh ci-ratchets.sh debt-dashboard.sh ci-commit-messages.sh ci-parallel.sh keyed-baseline.sh; do
     check "S-$script" "bash -n $script with $("$SHELL_BIN" -c 'echo $BASH_VERSION')" 0 '^$' "$SHELL_BIN" -n "$KIT/tools/$script"
 done
-[ ! -f "$KIT/ci/checks.sh" ] || check "S-checks.sh" "bash -n ci/checks.sh" 0 '^$' "$SHELL_BIN" -n "$KIT/ci/checks.sh"
+check "S-checks.sh" "bash -n ci/checks.sh" 0 '^$' "$SHELL_BIN" -n "$KIT/ci/checks.sh"
 
 # ---------------------------------------------------------------- ratchets
 branch r01
@@ -983,9 +1145,9 @@ cd "$ROOT" || exit 1
 check P01 "ci-parallel: two commands run and pass" 0 '^PASS +[0-9]+s +Two$' "$SHELL_BIN" "$KIT/tools/ci-parallel.sh" "One::echo one" "Two::sleep 1; echo two"
 check P02 "ci-parallel: one failure fails the run and the other still reports" fail '^FAIL +[0-9]+s +Bad$' "$SHELL_BIN" "$KIT/tools/ci-parallel.sh" "Good::echo good" "Bad::echo bad; exit 7"
 check P02b "ci-parallel: the output of the failed command is printed under its name" fail '^=== Bad \([0-9]+s, exit 7\)$' "$SHELL_BIN" "$KIT/tools/ci-parallel.sh" "Good::echo good" "Bad::echo bad; exit 7"
-check P03 "ci-parallel: a hung command is stopped at the limit, with its children" fail '^TIMEOUT +[0-9]+s +Hung$' env CI_CHECK_TIMEOUT=2 "$SHELL_BIN" "$KIT/tools/ci-parallel.sh" "Quick::echo quick" "Hung::echo start; sleep 97 & sleep 98"
+check P03 "ci-parallel: a hung command is stopped at the limit, with its children" fail '^TIMEOUT +[0-9]+s +Hung$' env CI_CHECK_TIMEOUT=2 "$SHELL_BIN" "$KIT/tools/ci-parallel.sh" "Quick::echo quick" "Hung::echo start; sleep 97.$$ & sleep 98.$$"
 sleep 1
-check P03b "ci-parallel: nothing of the hung command is left running" 0 '^0$' "$SHELL_BIN" -c 'pgrep -f "sleep 9[78]" | grep -c . ; exit 0'
+check P03b "ci-parallel: nothing of the hung command is left running" 0 '^0$' "$SHELL_BIN" -c 'pgrep -f "sleep 9[78][.]$1\$" | grep -c . ; exit 0' _ "$$"
 check P04 "ci-parallel: no GNU timeout and no wait -n in the script" 0 '^0$' "$SHELL_BIN" -c 'grep -c -E "(^|[^_A-Z])timeout -k|wait -n" "'"$KIT"'/tools/ci-parallel.sh"; exit 0'
 
 # ---------------------------------------------------------------- keyed baseline
@@ -1491,19 +1653,18 @@ fi
 for scenario_file in "$HERE"/scenarios.d/*.sh; do
     [ -f "$scenario_file" ] || continue
     [ -z "${PROOF_ONLY:-}" ] || case "$SELECTED_FILES" in *" $(basename "$scenario_file") "*) ;; *) continue ;; esac
+    [ -z "$PROOF_SHARD" ] || case "$PART_FILES" in *" $(basename "$scenario_file") "*) ;; *) continue ;; esac
     START_DIR=$(pwd)
     # shellcheck disable=SC1090
+    CURRENT_FILE=$(basename "$scenario_file")
     . "$scenario_file"
     cd "$START_DIR" || exit 1
 done
 
-echo
-echo "bash under test: $("$SHELL_BIN" -c 'echo $BASH_VERSION')"
-column -t -s '|' "$TABLE" 2> /dev/null || cat "$TABLE"
-echo
-echo "$PASSED as expected, $FAILED wrong, $SKIPPED skipped (a tool they need is absent). Full output: $LOG"
-if [ -n "${PROOF_ONLY:-}" ] && [ "$((PASSED + FAILED + SKIPPED))" -eq 0 ]; then
-    echo "Proof: PROOF_ONLY=$PROOF_ONLY selected scenarios by id but none of them ran: that is no green run." >&2
-    exit 64
+# A part leaves the comparison with the list to the process that joins the parts.
+if [ -n "$PROOF_SHARD" ]; then
+    echo "$PASSED as expected, $FAILED wrong, $SKIPPED skipped (a tool they need is absent). Full output: $LOG"
+    [ "$FAILED" -eq 0 ]
+else
+    summary "$TABLE" "$LOG" "$PASSED" "$FAILED" "$SKIPPED" "$SHELL_BIN"
 fi
-[ "$FAILED" -eq 0 ]

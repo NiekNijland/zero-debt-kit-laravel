@@ -11,6 +11,7 @@ No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9
 Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `doctor.sh`. New scripts: `script-lint.sh`, `release-gate.sh`, `artifact-scan.sh`, `ssr-selfcontained.mjs`, `bundle-budget.mjs`, `names-stable.mjs`, `alert-failure.sh`, `release-build.sh`.
 
 ### Added
+- The proof suite runs a full run in parallel (`PROOF_JOBS`), and `PROOF_LIST` and `PROOF_ONLY` see the scenarios of the helpers that wrap `check`.
 - `ci-ratchets.sh`: 28 rows for the ways to weaken a check (coverage thresholds, test includes, excludes, timeouts and strictness, analyser paths, excludes and includes, `tsconfig` lists and flags, formatter and unused-code ignores, secret-scan ignores, audit and package overrides, shell and workflow lint disables, exemption lists in guards), the method `sum`, and the config keys `TEST_RUNNER_CONFIG`, `FRONTEND_TEST_CONFIG`, `FORMATTER_IGNORE`, `UNUSED_CONFIG`, `SECRET_SCAN_IGNORE`, `SECRET_SCAN_CONFIG`, `JS_MANIFEST`, `GUARD_PATHS`. A project's table is its own: it takes the rows it wants, and each passes as a new row in the pull request that adds it.
 - `debt-dashboard.sh`: `HELD_ROWS`, the rows that hold the size of a config and that `--final` does not fail.
 - `tools/script-lint.sh`: shellcheck and actionlint with a shrink-only baseline, the task `Script lint` of the `repo` part.
@@ -33,6 +34,11 @@ Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `do
 - The new `max` rows are in `OVERRIDE_AT_ZERO`.
 - `--head` says on standard error that it compares nothing.
 - `ci/checks.sh` has the task `Script lint`; `keyed-baseline.sh` has the format `lint`; `doctor.sh` compares the new scripts; the CI image example holds `shellcheck`. A project that upgrades adds `script-lint.sh`, installs `shellcheck` and `actionlint`, writes the baseline once with `bash scripts/script-lint.sh --init`, and requires the check `release-build`.
+- A file of `GUARDED_FILES` that a pull request adds needs the tag, once the ratchet script is on the base; `.github/actionlint.yml` is in the list and in `ci/CODEOWNERS.example`.
+- A new baseline or ignore file is compared with an empty one; a renamed source file takes its baseline entries along without a tag; JSON files in `KEYED_BASELINES` are not compared.
+- `debt-dashboard.sh`: `HELD_ROWS` also holds `tsconfig-exclude` and `frontend-test-timeouts`. A project that set its own value adds them.
+- The scheduled jobs of the pipeline skeletons install no linter: they run the dashboard and the mutation run.
+- `doctor.sh` compares a task line that holds no `<placeholder>` in the kit's copy.
 - `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
 
 ### Fixed
@@ -43,6 +49,11 @@ Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `do
 - The self-test failed when two rows excluded the same file.
 - A table of the merge base in an older form was not read, so every row was new.
 - A `block` row over a folder counted the folder's listing, so it counted nothing.
+- An emptied analyser baseline (`ignoreErrors: []`) read as a new entry, and an entry moved into a new baseline file was not compared.
+- A development dependency swapped for a `file:`, `link:`, `npm:`, git or URL source passed as a version bump.
+- `test-skip` missed `})->skip($condition);`, and `frontend-test-skip` missed `fit(name, ...)` and `xit(name, ...)` with a title from a variable.
+- `alert-failure.sh` could alert nobody when two push runs ran side by side and the newer failed first.
+- `artifact-scan.sh` passed `.env.prod`, `.env.acceptance` and `config/.env.dev`, and missed a private key written with literal `\r\n` in a string.
 
 ## [0.14.0] - 2026-12-09
 

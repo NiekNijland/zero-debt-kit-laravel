@@ -265,16 +265,6 @@ final class CiRunnerExamples
                       node-version-file: .nvmrc
                   - run: composer install
                   - run: npm ci
-                  - name: Install actionlint
-                    env:
-                      ACTIONLINT_VERSION: 1.7.7
-                      ACTIONLINT_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
-                    run: |
-                      curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-                      echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
-                      tar -xzf actionlint.tgz actionlint
-                      sudo install -m 0755 actionlint /usr/local/bin/actionlint
-                      rm actionlint.tgz actionlint
                   - run: bash scripts/checks.sh --scheduled
                   - run: bash scripts/mutation.sh
             YAML . "\n");

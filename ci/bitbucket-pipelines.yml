@@ -228,7 +228,6 @@ pipelines:
             - database
           script:
             - <install dependencies from the lock file>
-            - <install shellcheck at a pinned version, checked against its checksum (the task "Script lint")>
             - bash scripts/checks.sh --scheduled
             - bash scripts/mutation.sh
           after-script:

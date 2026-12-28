@@ -1,4 +1,5 @@
 # proof-needs: main
+# proof-after: ci.sh
 # Scenarios FX*: the cross-area follow-ups of the CI audit (the self-test in the gate part, the base of mutation.sh, the code-owners
 # files as guarded files). Sourced by ../proof.sh with its helpers in scope (check, check_php, branch, commit, edit, ROOT, KIT, SHELL_BIN).
 # Own scratch repositories under "$ROOT"; the fixture's main branch is put back at the end.
@@ -80,7 +81,7 @@ git push -q -f origin main
 branch fx32
 printf '* @owner\n' > CODEOWNERS
 commit "PROJ-9 chore: a new code-owners file"
-check_php FX32 "ratchets: a code-owners file that is not on the base yet is no change of a guarded file" 0 '^Ratchets against' ratchets
+check_php FX32 "ratchets: a code-owners file added after the install needs the script tag" fail 'Script: CODEOWNERS changed\. FAILS' ratchets
 git checkout -q -f main
 git branch -D fx30 fx32 > /dev/null 2>&1
 

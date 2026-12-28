@@ -36,7 +36,7 @@ PROOF_ONLY=<filter> bash tools/proof/proof.sh  # only the scenarios the filter s
 bash tools/ci-ratchets.sh --self-test          # the regex cases
 ```
 
-`proof.sh` builds scratch repositories under a temporary folder (`PROOF_OUT` to choose it), prints the table and writes `proof-<label>.log`. It needs `git`, `jq`, `node` and, for some scenarios, `php`; the scenarios that need an absent tool are skipped and counted as skipped. A full run takes several minutes. `PROOF_ONLY=<regex on the scenario id>` runs one area (for example `PROOF_ONLY='^DX'`); `PROOF_LIST=1` lists the ids and runs nothing.
+`proof.sh` builds scratch repositories under a temporary folder (`PROOF_OUT` to choose it), prints the table and writes `proof-<label>.log`. It needs `git`, `jq`, `node` and, for some scenarios, `php`; the scenarios that need an absent tool are skipped and counted as skipped. A full run is split over `PROOF_JOBS` processes (default: the processors, at most 6) and takes several minutes; a helper that wraps `check` goes into `proof_ids` in `proof.sh`, or the full run fails. `PROOF_ONLY=<regex on the scenario id>` runs one area (for example `PROOF_ONLY='^DX'`); `PROOF_LIST=1` lists the ids and runs nothing.
 
 ## Guarded by the proof
 

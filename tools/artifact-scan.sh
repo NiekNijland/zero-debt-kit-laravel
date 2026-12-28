@@ -18,7 +18,7 @@ REQUIRED=(
 )
 # "<name>::<extended regular expression on the path inside the artifact>::<a path it must reject, for the self-test>"
 FORBIDDEN=(
-    "environment file::(^|/)\.env(\.(local|production|staging|testing|backup))?$::.env"
+    "environment file::(^|/)\.env(\.[^/]*)?$::.env"
     "package manager credentials::(^|/)(auth\.json|\.npmrc)$::auth.json"
     "version control::(^|/)\.git/::.git/config"
     "node modules::(^|/)node_modules/::node_modules/package/index.js"
@@ -30,6 +30,7 @@ FORBIDDEN=(
 )
 # Paths the FORBIDDEN rules let through, one extended regular expression each. A public certificate bundle is the usual case.
 ALLOWED_PATHS=(
+    "(^|/)\.env\.example$"
     "^vendor/composer/ca-bundle/res/cacert\.pem$"
 )
 # "<name>::<extended regular expression on a line of a file>::<a value it must reject>". In the value every "~" is removed before it
@@ -37,6 +38,7 @@ ALLOWED_PATHS=(
 SECRETS=(
     "private key::^-----BEGIN ([A-Z]+ )*PRIVATE KEY( BLOCK)?-----[[:space:]]*$::-----BEGIN RSA PRIVATE~ KEY-----"
     "private key in a string::PRIVATE KEY-----(\\\\n)+[A-Za-z0-9+/]{32}::PRIVATE~ KEY-----\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC"
+    "private key in a string with CRLF::PRIVATE KEY-----((\\\\r)?\\\\n)+[A-Za-z0-9+/]{32}::PRIVATE~ KEY-----\r\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASC"
     "cloud access key::(AKIA|ASIA)[0-9A-Z]{16}::AK~IA0000000000000000"
     "GitHub token::(gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9]{22}_)::gh~p_000000000000000000000000000000000000"
     "Slack token::xox[baprs]-[0-9]{10,}-[0-9A-Za-z-]{10,}::xo~xb-0000000000-000000000000"

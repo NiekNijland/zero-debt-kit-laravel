@@ -32,6 +32,11 @@ if [ -n "$RGSTARTER" ] && [ -d "$RGSTARTER/tests/Support/Architecture" ]; then
     check RG09 "the guards of the starter (STARTER_DIR) count 0 lines of the row loose-comparisons" 0 '^0$' rg_row_count loose-comparisons "$RGSTARTER"/tests/Support/Architecture/*.php
     check RG03 "the guards of the starter (STARTER_DIR) count 0 lines of the row comments (the tags stay, the prose is gone)" 0 '^0$' rg_row_count comments "$RGSTARTER"/tests/Support/Architecture/*.php
     check RG04 "TypedReceivers of the starter reads its stacks through end() and never through a key it has not checked (the analyser's offsetAccess errors)" 0 '^0$' "$SHELL_BIN" -c "grep -c 'array_key_last' '$RGSTARTER/tests/Support/Architecture/TypedReceivers.php'; exit 0"
+else
+    proof_skip RG08 "the guards of the starter (STARTER_DIR) count 0 lines of the row byte-string-functions" STARTER_DIR
+    proof_skip RG09 "the guards of the starter (STARTER_DIR) count 0 lines of the row loose-comparisons" STARTER_DIR
+    proof_skip RG03 "the guards of the starter (STARTER_DIR) count 0 lines of the row comments (the tags stay, the prose is gone)" STARTER_DIR
+    proof_skip RG04 "TypedReceivers of the starter reads its stacks through end() and never through a key it has not checked (the analyser's offsetAccess errors)" STARTER_DIR
 fi
 
 rg_lint() {

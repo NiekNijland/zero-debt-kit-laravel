@@ -157,6 +157,5 @@ scheduled:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   script:
     - <install dependencies from the lock file>
-    - <install shellcheck and actionlint at pinned versions, checked against their checksums (the repo part runs "Script lint")>
     - bash scripts/checks.sh --scheduled
     - bash scripts/mutation.sh

@@ -8,7 +8,7 @@ mkdir -p "$GT"
 
 # gt_skip <id> <scenario> <reason>: a scenario whose tool is not on this machine is counted as skipped.
 gt_skip() {
-    if [ -n "${PROOF_ONLY:-}" ] && ! grep -q -E -e "$PROOF_ONLY" <<< "$1"; then return 0; fi
+    proof_mine "$1" || return 0
     SKIPPED=$((SKIPPED + 1))
     printf '%s | %s | %s | %s | %s\n' "$1" "$2" "-" "skipped: needs $3" "skipped" >> "$TABLE"
 }
@@ -217,6 +217,16 @@ check AS16 "artifact-scan: a missing archive fails" fail 'cannot read' as "$AS/n
 # -P keeps the ".." in the member name, in GNU tar and in bsdtar.
 (cd "$AS/tree" && tar -P -cf ../escape.tar ../clean.tar.gz)
 check AS17 "artifact-scan: an entry with .. is refused before anything is unpacked" fail 'absolute path or a "\.\."' as "$AS/escape.tar"
+for f in prod acceptance; do
+    as_planted "env-$f" ".env.$f" "A=1"
+    check "AS19-$f" "artifact-scan: .env.$f fails" fail "forbidden \\(environment file\\): \\.env\\.$f" as "$AS/env-$f"
+done
+as_planted env-dev config/.env.dev "A=1"
+check AS20 "artifact-scan: an environment file in a folder fails" fail 'forbidden \(environment file\): config/\.env\.dev' as "$AS/env-dev"
+as_planted env-example .env.example "A="
+check AS21 "artifact-scan: .env.example passes" 0 'clean' as "$AS/env-example"
+as_planted crlf-key config/key.json '{"k":"-----BEGIN PRIVATE'' KEY-----\r\nMIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQ"}'
+check AS22 "artifact-scan: a private key with literal \\r\\n in a JSON string is found" fail 'secret \(private key in a string with CRLF\): config/key\.json' as "$AS/crlf-key"
 command rm "$AS/tree/public/build/manifest.json"
 check AS18 "artifact-scan: a missing required file fails" fail 'missing required file: public/build/manifest\.json' as "$AS/tree"
 
@@ -257,7 +267,9 @@ AF_GREEN='{"workflow_runs":[{"run_number":4,"conclusion":"success"},{"run_number
 AF_RED='{"workflow_runs":[{"run_number":6,"conclusion":"success"},{"run_number":4,"conclusion":"cancelled"},{"run_number":3,"conclusion":"failure"}]}'
 check AF01 "alert: a failed scheduled run opens an issue at once" 0 'repos/example/app/issues -f title=Unattended run failing: Kit checks on main' af ALERT_EVENT=schedule
 check AF02 "alert: the first failed push does not alert" 0 'the alert comes when the next one fails too' af AF_RUNS="$AF_GREEN"
-check AF03 "alert: the second failed push in a row alerts; a cancelled run between them does not reset it, a later run is not read" 0 'body=two push runs in a row failed' af AF_RUNS="$AF_RED"
+check AF03 "alert: the second failed push in a row alerts; a cancelled run between them does not reset it, a later green run does not hide the earlier failure" 0 'body=two push runs in a row failed' af AF_RUNS="$AF_RED"
+AF_NEWER='{"workflow_runs":[{"run_number":6,"conclusion":"failure"},{"run_number":4,"conclusion":"success"}]}'
+check AF03b "alert: of two runs side by side the newer failed first: the older one alerts when it fails too" 0 'body=two push runs in a row failed' af AF_RUNS="$AF_NEWER"
 check AF04 "alert: a history that cannot be read alerts" 0 'the run before it was not read' af
 check AF05 "alert: a history that is no JSON alerts" 0 'opened an issue' af AF_RUNS="<html>"
 check AF06 "alert: an open issue with the title gets a comment, not a second issue" 0 'repos/example/app/issues/42/comments' af ALERT_EVENT=schedule AF_ISSUES='[{"number":41,"title":"Unattended run failing: Kit checks on main","pull_request":{}},{"number":42,"title":"Unattended run failing: Kit checks on main"}]'
@@ -295,6 +307,10 @@ edit "$DG/p/scripts/names-stable.mjs" 's/Stable names:/Stable name:/'
 check DG02 "doctor: an edited .mjs tool is reported" fail 'names-stable\.mjs +body-differs' dg
 dg --upgrade-plan --apply > "$DG/apply.out" 2>&1
 check DG03 "doctor --apply: the .mjs tool gets the kit's body back, parsed by node and not by bash" 0 '^same$' "$SHELL_BIN" -c "cmp '$DG/p/scripts/names-stable.mjs' '$DG/kit/tools/names-stable.mjs' && echo same"
+edit "$DG/p/scripts/release-build.sh" 's/^    "Scan self-test::.*$/    "Scan self-test::true"/; s/^    "Artifact scan::.*$/    "Artifact scan::true"/; s/^    "Install::.*$/    "Install::echo installed"/'
+check DG05 "doctor: a gate line of release-build.sh replaced with true is reported; a filled placeholder is not part of it" fail 'release-build\.sh +body-differs' dg
+dg --upgrade-plan --apply > "$DG/apply-build.out" 2>&1
+check DG06 "doctor --apply: the gate lines come back and the filled placeholder stays" 0 '^2 1$' "$SHELL_BIN" -c "echo \"\$(grep -c -E '\"(Scan self-test|Artifact scan)::bash scripts/artifact-scan' '$DG/p/scripts/release-build.sh') \$(grep -c 'Install::echo installed' '$DG/p/scripts/release-build.sh')\""
 command rm "$DG/p/scripts/script-lint.sh"
 check DG04 "doctor: a missing script-lint.sh is a divergence, checks.sh calls it" fail 'script-lint\.sh +missing' dg
 
@@ -303,13 +319,14 @@ check DG04 "doctor: a missing script-lint.sh is a divergence, checks.sh calls it
 sk_code() { grep -v -E '^[[:space:]]*#' "$KIT/ci/$1"; }
 sk_count() { sk_code "$1" | grep -c -E -e "$2"; true; }
 for f in github-actions github-actions-runner; do
-    check "SK01-$f" "$f.yml: each of the three jobs that run the task Script lint installs actionlint" 0 '^3$' sk_count "$f.yml" 'name: Install actionlint'
+    check "SK01-$f" "$f.yml: the two jobs that run the task Script lint install actionlint; the scheduled job installs no linter" 0 '^2$' sk_count "$f.yml" 'name: Install actionlint'
     check "SK02-$f" "$f.yml: a job builds the release on every pull request with scripts/release-build.sh" 0 '^1$' sk_count "$f.yml" 'run: bash scripts/release-build\.sh'
 done
 check SK03 "gitlab-ci.yml: release build job and alert job" 0 '^2$' sk_count gitlab-ci.yml 'bash scripts/(release-build|alert-failure)\.sh'
-check SK04 "gitlab-ci.yml: the three run kinds of checks.sh install the linters" 0 '^3$' sk_count gitlab-ci.yml '<install .*shellcheck'
+check SK04 "gitlab-ci.yml: the two jobs that lint the scripts install the linters; the scheduled job installs none" 0 '^2$' sk_count gitlab-ci.yml '<install .*shellcheck'
 check SK05 "bitbucket-pipelines.yml: release build on the pull request and on the deploying branch" 0 '^2$' sk_count bitbucket-pipelines.yml 'bash scripts/release-build\.sh'
 check SK06 "bitbucket-pipelines.yml: every step of the deploying branches and the scheduled step report a failure" 0 '^9 9$' "$SHELL_BIN" -c "steps=\$(sed -n '/^  branches:/,\$p' '$KIT/ci/bitbucket-pipelines.yml' | grep -c -E '^ +name: '); echo \"\$steps \$(grep -c -E 'bash scripts/alert-failure\\.sh' '$KIT/ci/bitbucket-pipelines.yml')\""
+check SK06b "bitbucket-pipelines.yml: the scheduled step installs no linter" 0 '^0$' "$SHELL_BIN" -c "sed -n '/^  custom:/,\$p' '$KIT/ci/bitbucket-pipelines.yml' | grep -c 'shellcheck'; true"
 check SK07 "github-actions-alert.yml: checks out the default branch only, never the ref of the run it reports" 0 '^0$' sk_count github-actions-alert.yml 'ref:|head_sha'
 check SK08 "github-actions-alert.yml: no value of the reported run inside a run: line" 0 '^0$' sk_count github-actions-alert.yml 'run:.*github\.event'
 check SK09 "github-actions-alert.yml: fires on completed runs and passes what the script reads" 0 '^9$' sk_count github-actions-alert.yml 'types: \[completed\]|ALERT_(EVENT|CONCLUSION|NAME|BRANCH|RUN_URL|WORKFLOW_ID|RUN_NUMBER):|run: bash scripts/alert-failure\.sh'

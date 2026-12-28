@@ -58,7 +58,7 @@ BUNDLE_BUDGETS="scripts/bundle-budgets.json?"
 # The baselines (ANALYSER_BASELINE, LINT_BASELINE, KEYED_BASELINES, SECRET_SCAN_IGNORE), the manifests (AUDIT_MANIFEST,
 # JS_MANIFEST) and BUNDLE_BUDGETS are not listed: a change that only shrinks debt or bumps a dependency is free, and only a
 # change that can weaken a check needs a tag (tools/README.md, "What a run checks"). ci/CODEOWNERS.example lists both sets.
-GUARDED_FILES=".gitattributes?,CODEOWNERS?,.github/CODEOWNERS?,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/script-lint.sh?,scripts/release-gate.sh?,scripts/release-build.sh?,scripts/artifact-scan.sh?,scripts/alert-failure.sh?,scripts/ssr-selfcontained.mjs?,scripts/bundle-budget.mjs?,scripts/names-stable.mjs?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?,phpstan.neon?,phpstan-tests.neon?,phpstan.neon.dist?,rector.php?,pint.json?,.prettierrc?,.prettierrc.json?,.prettierignore?,eslint.config.js?,eslint.config.mjs?,knip.json?,knip.jsonc?,.shellcheckrc?,.github/actionlint.yaml?,tsconfig.json?,phpunit.xml?,phpunit.xml.dist?,vite.config.ts?,vitest.config.ts?,vitest.config.mts?,.gitleaks.toml?"
+GUARDED_FILES=".gitattributes?,CODEOWNERS?,.github/CODEOWNERS?,docs/CODEOWNERS?,.gitlab/CODEOWNERS?,scripts/kit-config.sh?,scripts/debt-dashboard.sh?,scripts/ci-commit-messages.sh?,scripts/ci-parallel.sh?,scripts/keyed-baseline.sh?,scripts/audit-gate.sh?,scripts/mutation.sh?,scripts/script-lint.sh?,scripts/release-gate.sh?,scripts/release-build.sh?,scripts/artifact-scan.sh?,scripts/alert-failure.sh?,scripts/ssr-selfcontained.mjs?,scripts/bundle-budget.mjs?,scripts/names-stable.mjs?,scripts/checks.sh?,bitbucket-pipelines.yml?,.github/workflows?,.gitlab-ci.yml?,phpstan.neon?,phpstan-tests.neon?,phpstan.neon.dist?,rector.php?,pint.json?,.prettierrc?,.prettierrc.json?,.prettierignore?,eslint.config.js?,eslint.config.mjs?,knip.json?,knip.jsonc?,.shellcheckrc?,.github/actionlint.yaml?,.github/actionlint.yml?,tsconfig.json?,phpunit.xml?,phpunit.xml.dist?,vite.config.ts?,vitest.config.ts?,vitest.config.mts?,.gitleaks.toml?"
 # The rows that never go below 0 but still take an override at 0 (a reason that is itself a decision: a justified comment, a pinned
 # major, an abandoned package with no replacement, a dated advisory exception whose commit names the advisory, and the first measurement
 # of a cap that a host measures, such as cap-ci-duration-minutes, which the project adds here with that row: the commit that raises
@@ -86,7 +86,7 @@ formatter-rules                        min  grep   @FORMATTER_CONFIG  @FORMATTER
 advisory-block                         min  grep   @AUDIT_MANIFEST  "roave/security-advisories"[[:space:]]*:[[:space:]]*"dev-latest"
 audit-ignore                           max  json   @AUDIT_MANIFEST  count? config.audit.ignore
 audit-exceptions                       max  json   @AUDIT_EXCEPTIONS  count? exceptions
-test-skip                              max  grep   @TEST_SKIP_PATHS,:(exclude)*.md  [})]->(skipOn[A-Za-z]+|skipLocally|onlyOn[A-Za-z]+|todo)\(|^[[:space:]]*->(skipOn[A-Za-z]+|skipLocally|onlyOn[A-Za-z]+|todo)\(|([})]|^[[:space:]]*)->skip\([[:space:]]*([)]|["'A-Za-z_\\!]|\$[A-Za-z0-9_>-]*[[:space:]]*,|$)|(^|[^A-Za-z0-9_>:$\\])todo\(|markTest(Skipped|Incomplete)\(|#\[Requires|@requires[[:space:]]
+test-skip                              max  grep   @TEST_SKIP_PATHS,:(exclude)*.md  [})]->(skipOn[A-Za-z]+|skipLocally|onlyOn[A-Za-z]+|todo)\(|^[[:space:]]*->(skipOn[A-Za-z]+|skipLocally|onlyOn[A-Za-z]+|todo)\(|([})]|^[[:space:]]*)->skip\([[:space:]]*([)]|["'A-Za-z_\\!]|\$[A-Za-z0-9_>-]*[[:space:]]*,|$)|[}][)]->skip\([[:space:]]*\$[A-Za-z0-9_>-]*[)][[:space:]]*;|(^|[^A-Za-z0-9_>:$\\])todo\(|markTest(Skipped|Incomplete)\(|#\[Requires|@requires[[:space:]]
 test-doubles                           max  grep   @TEST_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_])(Mockery|m)::(mock|spy|namedMock|instanceMock)[[:space:]]*\(|[A-Za-z]::(shouldReceive|shouldHaveReceived|partialMock|spy)\(|(^|[^\\])\$this->(mock|spy|partialMock)\(|test\(\)->(mock|spy|partialMock)\(|(^|[^A-Za-z0-9_>:$\\])\\?(mock|spy)[[:space:]]*\(|(create(Configured|Partial)?(Mock|Stub)[A-Za-z]*|createTestProxy|getMock[A-Za-z]*|prophesize)\(
 event-fake-all                         max  grep   @TEST_PATHS,:(exclude)*.md  Event::fake(For)?\([[:space:]]*(\[[[:space:]]*\])?[[:space:]]*(\)|$)
 lint-disable                           max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  eslint-disable|oxlint-disable|biome-ignore|deno-lint-ignore|istanbul ignore|v8 ignore|c8 ignore|/\*[[:space:]]*eslint[[:space:]]
@@ -95,7 +95,7 @@ lint-config-ignores                    max  block  @LINT_CONFIG  (?:ignores:\s*|
 lint-baseline                          max  json   @LINT_BASELINE  value *.*.count
 type-baseline                          max  grep   @KEYED_BASELINES  ^.
 ts-suppressions                        max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  @ts-(expect-error|ignore|nocheck)
-frontend-test-skip                     max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_$.:>]|[^:]:|[^-]>)(((it|test|describe)(\.(concurrent|sequential|describe|parallel|serial))*\.(skip|todo|only|skipIf|runIf|fails|fixme)[(.])|((x|f)(it|test|describe)[(][[:space:]]*["'`]))
+frontend-test-skip                     max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_$.:>]|[^:]:|[^-]>)(((it|test|describe)(\.(concurrent|sequential|describe|parallel|serial))*\.(skip|todo|only|skipIf|runIf|fails|fixme)[(.])|((x|f)(it|test|describe)[(][[:space:]]*(["'`]|[A-Za-z_$][A-Za-z0-9_.$]*[[:space:]]*,[[:space:]]*(async([[:space:]]+function|[[:space:]]*[(])|function|[(]))))
 comments                               max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[][[:space:];{}(),])//|(^[[:space:]]*|[;{}(),][[:space:]]+)#([[:space:]]|$)|(^|[][[:space:];{}(),])/\*([^*]|\*[[:space:]]+[^@[:space:]*/])|(^|[][[:space:];{}(),])/\*[[:space:]]*$|^[[:space:]]*\*[[:space:]]+[^@[:space:]*]|<!--|\{\{--
 todo                                   max  grep   @SOURCE_PATHS,@TEST_PATHS,@FRONTEND_PATHS,:(exclude)*.md  (^|[^A-Za-z0-9_])(TODO|FIXME|HACK|XXX)([^A-Za-z0-9_]|$)|@todo
 frontend-coverage-thresholds           min  sum    @FRONTEND_TEST_CONFIG  (statements|branches|functions|lines)[[:space:]]*:[[:space:]]*[0-9][0-9_.]*
@@ -1127,6 +1127,10 @@ test-skip 1     ->onlyOnMac();
 test-skip 1 })->skip();
 test-skip 1     ->skip();
 test-skip 1 })->skip($isWindows, 'no posix');
+test-skip 1 })->skip($condition);
+test-skip 1     })->skip($this->isWindows);
+test-skip 0 })->skip($offset)->take(5)->get();
+test-skip 0 $rows = $query->where(fn ($q) => $q->whereNull('a'))->skip($offset);
 test-skip 1 })->skip(
 test-skip 1 })->skip(fn () => true);
 test-skip 1 })->skip(! extension_loaded('gd'), 'no gd');
@@ -1140,6 +1144,12 @@ frontend-test-skip 1 fit("x", () => {
 frontend-test-skip 1 xit(`x ${y}`, () => {
 frontend-test-skip 0     public function fit(int $width): int
 frontend-test-skip 0 map.current?.zoom(); fit(bounds);
+frontend-test-skip 1 fit(name, () => {
+frontend-test-skip 1 xit(title, function () {
+frontend-test-skip 1 fit(cases.name, async () => {
+frontend-test-skip 1 xit(name, async function () {
+frontend-test-skip 0 fit(bounds, options);
+frontend-test-skip 0 fit(width, height) {
 frontend-coverage-thresholds 40000             thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
 frontend-coverage-thresholds 9950 lines: 99.5,
 frontend-coverage-thresholds 0 lines: -10,
@@ -1813,6 +1823,8 @@ neon_entries() {
     { sub(/\r$/, "") }
     /^[[:space:]]*(#.*)?$/ { next }
     { match($0, /^[[:space:]]*/); indent = RLENGTH; text = substr($0, indent + 1); gsub(/\t/, " ", text) }
+    # An emptied list ("key: []") is the key of the list, not a new entry.
+    text !~ /^-/ { sub(/:[[:space:]]*\[[[:space:]]*\][[:space:]]*(#.*)?$/, ":", text) }
     open && indent > at { add(text); next }
     { flush() }
     text ~ /^-([[:space:]]|$)/ { open = 1; at = indent; key = ""; count = ""; sub(/^-[[:space:]]*/, "", text); add(text); next }
@@ -1855,7 +1867,8 @@ budgets_weakened() {
 
 # A manifest: everything but the runtime dependencies, the overrides (the row package-overrides) and the descriptive keys must stay as
 # it is, so a changed script entry or tool setting is seen. A version bump of any dependency is free; a development dependency that
-# is gone is not, because an analyser or linter extension can switch itself on by being installed.
+# is gone is not, because an analyser or linter extension can switch itself on by being installed. A development dependency that
+# comes from somewhere else than the registry (file:, link:, npm:, git, a URL) is not: any code can stand behind the name.
 manifest_weakened() {
     awk -F'\t' '
     BEGIN {
@@ -1867,7 +1880,12 @@ manifest_weakened() {
     { split($1, part, " > "); top = part[1]; inbase = (FILENAME == ARGV[1]) }
     top in maps {
         if (inbase && (top == "require-dev" || top == "devDependencies")) tool[part[2]] = 1
+        if (inbase && top == "devDependencies") npmtool[part[2]] = 1
+        if (inbase) spec[part[2]] = $2
         if (!inbase) installed[part[2]] = 1
+        # A version range holds no ":" and no "/"; "workspace:" and "catalog:" point at what the repository already declares.
+        if (!inbase && (top == "devDependencies" || (part[2] in npmtool)) && $2 ~ /[:\/]/ && $2 !~ /^"(workspace|catalog):/ && spec[part[2]] != $2)
+            print "the development dependency " part[2] " now comes from " $2
         next
     }
     (top in free) || (top == "pnpm" && part[2] == "overrides") { next }
@@ -1879,15 +1897,71 @@ manifest_weakened() {
     }' "$1" "$2"
 }
 
-# weakening <kind> <tag> <path>: compare one file on the merge base and the head. A file that is new or gone is left to the rows.
+# moved_entries <renames file>: the base's entries with the path of a renamed file replaced by its new path, so that
+# moving a file with its entries is no new entry. A path matches as a whole: at the start of an entry, or after a space, a quote or
+# "../" (a neon path is relative to its own file). One rename per entry, so two renames in a chain are not applied twice.
+moved_entries() {
+    awk '
+        FILENAME == ARGV[1] { split($0, pair, "\t"); if (pair[1] ~ /^R/) { n++; from[n] = pair[2]; to[n] = pair[3] } next }
+        {
+            for (i = 1; i <= n; i++) {
+                offset = 0
+                while ((at = index(substr($0, offset + 1), from[i])) > 0) {
+                    at += offset
+                    before = substr($0, 1, at - 1)
+                    after = substr($0, at + length(from[i]))
+                    if ((before == "" || before ~ /([[:space:]"\047]|(^|[[:space:]"\047\/])[.][.]\/)$/) && (after == "" || after ~ /^[[:space:]"\047:(]/)) {
+                        $0 = before to[i] after
+                        i = n
+                        break
+                    }
+                    offset = at
+                }
+            }
+            print
+        }' "$1" -
+}
+
+# list_rows <variable>: of the table on standard input, the rows whose paths name @<variable>.
+list_rows() {
+    awk -v token="@$1" '{ parts = split($4, part, ","); for (i = 1; i <= parts; i++) { sub(/\?$/, "", part[i]); if (part[i] == token) print $1 } }' | LC_ALL=C sort -u
+}
+
+# row_renamed <variable>: the pull request removes a row that reads the list and brings one under a new name. That is how a
+# first list gets past a row at 0 (tools/README.md), so a new file of it is a first measurement.
+row_renamed() {
+    local base head
+    base=$(list_rows "$1" <<< "$BASE_TABLE")
+    head=$(git show "$HEAD_SHA:$SELF" | table_of | list_rows "$1")
+    [ -n "$(LC_ALL=C comm -23 <(printf '%s\n' "$base") <(printf '%s\n' "$head"))" ] &&
+        [ -n "$(LC_ALL=C comm -13 <(printf '%s\n' "$base") <(printf '%s\n' "$head"))" ]
+}
+
+# weakening <kind> <tag> <path>: compare one file on the merge base and the head. A file that is gone is left to the rows. A new
+# list of exceptions is compared with an empty one (once the base has the script), so that entries cannot move into a new file.
 weakening() {
-    local kind="$1" tag="$2" path="$3" work found side revision
-    git cat-file -e "$BASE:$path" 2> /dev/null && git cat-file -e "$HEAD_SHA:$path" 2> /dev/null || return 0
+    local kind="$1" tag="$2" path="$3" work found side revision added=0
+    git cat-file -e "$HEAD_SHA:$path" 2> /dev/null || return 0
+    if ! git cat-file -e "$BASE:$path" 2> /dev/null; then
+        case "$kind" in
+            budgets | manifest) return 0 ;;
+        esac
+        [ -n "$BASE_SELF" ] || return 0
+        case "$kind" in
+            json) ! row_renamed LINT_BASELINE || return 0 ;;
+            lines) ! row_renamed KEYED_BASELINES || return 0 ;;
+        esac
+        added=1
+    fi
     ! git diff --quiet "$BASE" "$HEAD_SHA" -- "$path" || return 0
     work=$(mktemp -d)
     for side in base head; do
         revision="$HEAD_SHA"
         [ "$side" = "head" ] || revision="$BASE"
+        if [ "$side" = "base" ] && [ "$added" -eq 1 ]; then
+            : > "$work/base"
+            continue
+        fi
         case "$kind" in
             neon) git show "$revision:$path" | neon_entries > "$work/$side" ;;
             lines) git show "$revision:$path" | line_entries > "$work/$side" ;;
@@ -1898,6 +1972,13 @@ weakening() {
             fail "cannot read $path on $side, so it cannot be checked for weakening"
         }
     done
+    case "$kind" in
+        neon | lines | json)
+            git -c core.quotePath=false diff -M --name-status --diff-filter=R "$BASE" "$HEAD_SHA" > "$work/renames"
+            moved_entries "$work/renames" < "$work/base" > "$work/moved"
+            mv "$work/moved" "$work/base"
+            ;;
+    esac
     case "$kind" in
         budgets) found=$(budgets_weakened "$work/base" "$work/head") ;;
         manifest) found=$(manifest_weakened "$work/base" "$work/head") ;;
@@ -1921,6 +2002,9 @@ weakenings() {
         item="${item%\?}"
         [ -n "$item" ] || continue
         while IFS= read -r file; do
+            # Of a folder of baselines only the files keyed-baseline.sh writes are lists of findings: a JSON file there (a coverage
+            # floor) may change a line without adding anything.
+            [ "$kind" != "lines" ] || [ "${file%.json}" = "$file" ] || continue
             [ -z "$file" ] || weakening "$kind" "$tag" "$file"
         done <<< "$(git -c core.quotePath=false ls-tree -r --name-only "$HEAD_SHA" -- "$item")"
     done
@@ -1936,7 +2020,9 @@ script_checks() {
     IFS=, read -ra GUARDED <<< "$GUARDED_FILES"
     for path in ${GUARDED[@]+"${GUARDED[@]}"}; do
         path="${path%\?}"
-        git cat-file -e "$BASE:$path" 2> /dev/null || continue
+        # Without a script on the base this is the first run, and copy and configuration need no tag. After it, a new file
+        # counts as a change: a config that takes precedence over the one in use weakens a check by being added.
+        [ -n "$BASE_SELF" ] || git cat-file -e "$BASE:$path" 2> /dev/null || continue
         git diff --quiet "$BASE" "$HEAD_SHA" -- "$path" || guarded "$path changed" "$path"
     done
     weakenings neon analyser-baseline "$ANALYSER_BASELINE"

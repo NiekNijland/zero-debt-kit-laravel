@@ -30,7 +30,9 @@ wk_base "PROJ-6 chore: a base without kit-config.sh"
 branch wk01
 cp "$KIT/tools/kit-config.sh" scripts/
 fill_placeholders
-commit "PROJ-6 chore: add kit-config.sh"
+commit "PROJ-6 chore: add kit-config.sh
+
+[ratchet: script] the shared settings"
 check_php WK01 "base with the ratchet script and without kit-config.sh: the run compares instead of stopping with 128" 0 '^todo +down +1 +1 +\+0 +ok' ratchets
 
 # ---------------------------------------------------------------- a row whose path is the whole tree
@@ -343,5 +345,79 @@ branch sh16b
 edit scripts/script-lint.sh 's/^SHELL_SEVERITY=.*$/SHELL_SEVERITY="error"/'
 commit "PROJ-6 chore: less lint"
 check_php SH16 "a change to one of the new scripts needs the script tag" fail 'Script: scripts/script-lint\.sh changed\. FAILS' ratchets
+
+# ---------------------------------------------------------------- a new file that weakens a check is a change
+wk_fixture added
+mkdir -p .github baselines app/Old
+printf '<phpunit/>\n' > phpunit.xml.dist
+printf '* @owner\n' > CODEOWNERS
+printf 'parameters:\n    ignoreErrors:\n        -\n            message: "#a#"\n            count: 2\n            path: app/Old/A.php\n' > phpstan-baseline.neon
+printf '{"app/Old/A.ts": {"no-any": {"count": 2}}}\n' > eslint-suppressions.json
+printf 'app/Old/A.php: wrong type\napp/Old/B.php: wrong type\n' > baselines/types.txt
+printf '{"lines": 80}\n' > baselines/coverage.json
+printf '{"private": true, "devDependencies": {"lint": "^1.0.0"}}\n' > package.json
+printf '<?php\n\nfinal class A\n{\n    public function handle(): int\n    {\n        return 1;\n    }\n}\n' > app/Old/A.php
+edit scripts/ci-ratchets.sh 's/^SOURCE_PATHS=.*$/SOURCE_PATHS="app,bootstrap,config,database,routes,lang?"/'
+wk_base "PROJ-6 chore: configs and baselines"
+# wk_case <id> <scenario> <expected exit> <expected text> <command that edits the files>
+wk_case() {
+    branch "wk-$1"
+    eval "$5"
+    commit "PROJ-6 chore: edit"
+    check_php "$1" "$2" "$3" "$4" ratchets
+}
+wk_case WK60 "a phpunit.xml that takes precedence over phpunit.xml.dist needs the script tag" fail 'Script: phpunit\.xml changed\. FAILS' "printf '<phpunit/>\n' > phpunit.xml"
+wk_case WK61 "a new .github/CODEOWNERS beside CODEOWNERS needs the script tag" fail 'Script: \.github/CODEOWNERS changed\. FAILS' "mkdir -p .github && printf '* @other\n' > .github/CODEOWNERS"
+wk_case WK62 "a new secret-scan config without useDefault needs the script tag" fail 'Script: \.gitleaks\.toml changed\. FAILS' "printf 'title = \"x\"\n' > .gitleaks.toml"
+wk_case WK63 "a new .github/actionlint.yml needs the script tag" fail 'Script: \.github/actionlint\.yml changed\. FAILS' "mkdir -p .github && printf 'self-hosted-runner: {}\n' > .github/actionlint.yml"
+wk_case WK64 "an emptied analyser baseline (ignoreErrors: []) is no new entry" 0 '^analyser-baseline +down +2 +0 +-2 +ok' "printf 'parameters:\n    ignoreErrors: []\n' > phpstan-baseline.neon"
+wk_case WK65 "a keyed baseline moved into a new file fails" fail 'baselines/other\.txt has a new or widened entry\. FAILS without \[ratchet: type-baseline\]' "git mv baselines/types.txt baselines/other.txt"
+wk_case WK66 "a raised floor in baselines/coverage.json is no new entry" 0 '^type-baseline +down +3 +3 +\+0 +ok' "printf '{\"lines\": 90}\n' > baselines/coverage.json"
+wk_case WK67 "a development dependency swapped for a file: package fails" fail 'the development dependency lint now comes from \"file:tools/noop' "edit package.json 's#\\^1\\.0\\.0#file:tools/noop#'"
+wk_case WK68 "a development dependency swapped for an npm: alias fails" fail 'now comes from \"npm:noop' "edit package.json 's#\\^1\\.0\\.0#npm:noop@1#'"
+wk_move() {
+    mkdir -p app/New
+    git mv app/Old/A.php app/New/A.php
+    edit phpstan-baseline.neon 's#app/Old/A\.php#app/New/A.php#'
+    edit baselines/types.txt 's#app/Old/A\.php#app/New/A.php#'
+}
+wk_case WK69 "a renamed file whose baseline entries follow it needs no tag" 0 '^analyser-baseline +down +2 +2 +\+0 +ok' wk_move
+wk_move_more() {
+    wk_move
+    edit phpstan-baseline.neon 's/count: 2/count: 3/'
+}
+wk_case WK70 "a renamed file whose entry allows one match more still fails" fail 'phpstan-baseline\.neon has a new or widened entry' wk_move_more
+wk_case WK71 "an entry moved to a file that was not renamed still fails" fail 'baselines/types\.txt has a new or widened entry' "edit baselines/types.txt 's#app/Old/B\\.php#app/Old/C.php#'"
+
+wk_second_row() {
+    awk '{ print } $1 == "type-baseline" { sub(/^type-baseline/, "other-list"); print }' scripts/ci-ratchets.sh > wk-table
+    cp wk-table scripts/ci-ratchets.sh
+    rm wk-table
+    git mv baselines/types.txt baselines/other.txt
+}
+wk_case WK77 "a second row beside the old one does not let entries move into a new file" fail 'baselines/other\.txt has a new or widened entry' wk_second_row
+
+# ---------------------------------------------------------------- skipped and focused tests
+wk_fixture spellings
+wk_case WK72 "a Pest test skipped by a condition after its closure is counted" fail '^test-skip +down +0 +1 +\+1 +FAILS' "printf '<?php\n\nit(\"x\", function (): void {\n})->skip(\$condition);\n' > tests/Unit/SkipTest.php"
+wk_case WK73 "fit() and xit() with a title from a variable are counted" fail '^frontend-test-skip +down +0 +2 +\+2 +FAILS' "printf 'fit(name, () => {});\nxit(title, async function () {});\n' > resources/js/hooks/use-thing.test.ts"
+wk_case WK74 "a call of a function named fit is no focused test" 0 '^frontend-test-skip +down +0 +0 +\+0 +ok' "printf 'fit(bounds, options);\n' > resources/js/hooks/fit.ts"
+
+# ---------------------------------------------------------------- the dashboard holds more config sizes
+wk_fixture held
+printf '{"exclude": ["resources/js/legacy"]}\n' > tsconfig.json
+printf 'export default { test: { testTimeout: 30000 } };\n' > vitest.config.ts
+edit scripts/ci-ratchets.sh 's/^UNCOUNTED_PATHS="/UNCOUNTED_PATHS="vitest.config.ts?,/'
+wk_base "PROJ-6 chore: an exclude and a timeout"
+check_php WK75 "--final holds the excludes of the type checker" fail '^ratchet +tsconfig-exclude +1 +- +held \(a config' dashboard --final --offline
+check_php WK76 "--final holds the test timeouts" fail '^ratchet +frontend-test-timeouts +3000000 +- +held \(a config' dashboard --final --offline
+
+# A first list: this fixture has no baselines/types.txt, the row is at 0 on the base.
+wk_renamed_row() {
+    edit scripts/ci-ratchets.sh 's/^type-baseline( +)max/keyed-baselines\1max/'
+    mkdir -p baselines
+    printf 'a.ts: x\nb.ts: y\nc.ts: z\n' > baselines/other.txt
+}
+wk_case WK78 "a renamed row brings its list in a new file without a tag" 0 '^keyed-baselines +down +0 +3 +\+3 +new row' wk_renamed_row
 
 ROOT="$WK_SAVED_ROOT"

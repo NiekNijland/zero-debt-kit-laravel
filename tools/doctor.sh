@@ -7,7 +7,7 @@
 #
 # A project copies the kit's scripts into scripts/ and fills the config block of each ("# >>> config" to "# <<< config"). This
 # tool compares every installed script with the kit's copy while IGNORING what the project owns: the config block, the rows of the
-# ratchet table in ci-ratchets.sh and the commands of the task lines in checks.sh. It reports per script:
+# ratchet table in ci-ratchets.sh and the commands of the task lines that hold a <placeholder> in the kit's copy. It reports per script:
 #   identical        the body is the kit's and every config value is the kit's default
 #   config-differs   the body is the kit's; some config values are the project's own decisions (listed by key)
 #   body-differs     the body is not the kit's (a short diff summary and line counts; the older kit commit it equals, if any)
@@ -103,9 +103,11 @@ mkdir -p "$TMP/kit" "$TMP/proj" "$TMP/out"
 # With OWNED_FILE (the names of the table rows the project defined itself) the lines of those rows in the two fixtures of the body
 # (the EXTRA rows and the self-test CASES) are left out too: a row of the project's own has its own cases, and they are its own.
 # With a file of task keys ("<name>#<n>" per line: the kit's tasks) a task line of another key is a task the project added: left out.
+# With LITERAL_FILE (the keys of the kit's tasks that hold no <placeholder>) those lines are kept whole, so they are compared.
 normalize() {
-    awk -v known="${1:-}" -v owned="${OWNED_FILE:-}" '
+    awk -v known="${1:-}" -v owned="${OWNED_FILE:-}" -v literal="${LITERAL_FILE:-}" '
         BEGIN {
+            if (literal != "") while ((getline l < literal) > 0) L[l] = 1
             if (known != "") while ((getline l < known) > 0) K[l] = 1
             if (owned != "") while ((getline l < owned) > 0) O[l] = 1
         }
@@ -122,6 +124,7 @@ normalize() {
             name = $0; sub(/^[[:space:]]+"/, "", name); sub(/::.*/, "", name)
             tn[name]++
             if (known != "" && !((name "#" tn[name]) in K)) next
+            if ((name "#" tn[name]) in L) { print; next }
             line = $0; sub(/::.*"$/, "::...\"", line); print line; next
         }
         { print }'
@@ -270,6 +273,11 @@ task_lines() { # task_lines <file>: "<name>#<n><TAB><whole line>" outside the co
             n[name]++
             print name "#" n[name] "\t" $0
         }' "$1"
+}
+
+# literal_keys <kit file>: the keys of the kit's task lines that hold no <placeholder>: the project has nothing to fill in there.
+literal_keys() {
+    task_lines "$1" | awk -F'\t' '$2 !~ /<[a-z][^<>]*>/ { print $1 }'
 }
 
 # project_only_tasks <project file> <file of the kit's task keys>: "<anchor><TAB><line>" for every task line the kit's file lacks; the anchor is
@@ -438,6 +446,8 @@ for pair in $NAMES; do
             owned_rows "$kfile" "$pfile" "$TMP/h-$name.rows" > "$TMP/owned.$name"
             [ ! -s "$TMP/owned.$name" ] || OWNED_FILE="$TMP/owned.$name"
         fi
+        literal_keys "$kfile" > "$TMP/kit/$name.literal"
+        LITERAL_FILE="$TMP/kit/$name.literal"
         normalize < "$kfile" > "$TMP/kit/$name"
         task_lines "$kfile" | cut -f1 > "$TMP/kit/$name.taskkeys"
         normalize "$TMP/kit/$name.taskkeys" < "$pfile" > "$TMP/proj/$name"
@@ -595,8 +605,13 @@ if [ -n "$INSTALLED" ]; then
                 if git -C "$KIT" cat-file -e "$c:./$(kit_path "$name")" 2> /dev/null; then
                     OWNED_FILE=""
                     [ ! -s "$TMP/owned.$name" ] || OWNED_FILE="$TMP/owned.$name"
-                    sum=$(git -C "$KIT" show "$c:./$(kit_path "$name")" 2> /dev/null | normalize | cksum)
-                    [ "$sum" != "$(cat "$TMP/proj/$name.sum")" ] || hit=1
+                    git -C "$KIT" show "$c:./$(kit_path "$name")" > "$TMP/h-at" 2> /dev/null
+                    literal_keys "$TMP/h-at" > "$TMP/h-at.literal"
+                    LITERAL_FILE="$TMP/h-at.literal"
+                    sum=$(normalize < "$TMP/h-at" | cksum)
+                    want=$(cat "$TMP/proj/$name.sum")
+                    [ ! -s "$TMP/kit/$name.taskkeys" ] || want=$(normalize "$TMP/kit/$name.taskkeys" < "$SDIR/$name" | cksum)
+                    [ "$sum" != "$want" ] || hit=1
                 fi
                 printf '%s\t%s\t%s\n' "$c" "$name" "$hit" >> "$TMP/hist"
             done
@@ -780,6 +795,10 @@ if [ "$APPLY" -eq 1 ]; then
                 awk -F'\t' -v keys="$(cat "$TMP/out/$name.staletasks")" 'BEGIN { n = split(keys, a, ","); for (i = 1; i <= n; i++) drop[a[i]] = 1 } !($1 in drop)' "$taskfile" > "$taskfile.2" && mv "$taskfile.2" "$taskfile"
                 echo "Doctor: $SCRIPTS_DIR/$name: task lines the kit changed are the kit's again: $(cat "$TMP/out/$name.staletasks")" >&2
             fi
+            # A task line the kit holds no <placeholder> in is the kit's: the project's version of it is not carried.
+            replaced=$(awk -F'\t' 'FILENAME == ARGV[1] { l[$1] = 1; next } FILENAME == ARGV[2] { k[$1] = $2; next } ($1 in l) && k[$1] != $2 { printf "%s%s", sep, $1; sep = "," }' "$TMP/kit/$name.literal" <(task_lines "$kfile") "$taskfile")
+            [ -z "$replaced" ] || echo "Doctor: $SCRIPTS_DIR/$name: task lines without a placeholder in the kit are the kit's again: $replaced" >&2
+            awk -F'\t' 'FILENAME == ARGV[1] { l[$1] = 1; next } !($1 in l)' "$TMP/kit/$name.literal" "$taskfile" > "$taskfile.3" && mv "$taskfile.3" "$taskfile"
             ownlines=""
             if [ -s "$TMP/owned.$name" ]; then
                 own_lines "$pfile" "$TMP/owned.$name" > "$TMP/proj/$name.ownlines"
@@ -794,6 +813,7 @@ if [ "$APPLY" -eq 1 ]; then
             [ ! -x "$pfile" ] || chmod +x "$tmpf"
             OWNED_FILE=""
             [ ! -s "$TMP/owned.$name" ] || OWNED_FILE="$TMP/owned.$name"
+            LITERAL_FILE="$TMP/kit/$name.literal"
             if ! normalize "$TMP/kit/$name.taskkeys" < "$tmpf" | cmp -s - "$TMP/kit/$name" || ! parses "$name" "$tmpf"; then
                 echo "Doctor: the merged $SCRIPTS_DIR/$name did not verify (body differs from the kit's or does not parse): left unchanged" >&2
                 rm -f "$tmpf"

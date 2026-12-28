@@ -83,6 +83,7 @@
 /knip.jsonc <owner>
 /.shellcheckrc <owner>
 /.github/actionlint.yaml <owner>
+/.github/actionlint.yml <owner>
 /tsconfig.json <owner>
 /phpunit.xml <owner>
 /phpunit.xml.dist <owner>

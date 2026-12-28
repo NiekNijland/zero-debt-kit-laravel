@@ -11,9 +11,7 @@ PF_RUNNER="$KIT/ci/github-actions-runner.yml"
 
 # check_ruby: like check_php, for the scenarios that parse YAML with ruby's own library.
 check_ruby() {
-    if [ -n "${PROOF_ONLY:-}" ] && ! grep -q -E -e "$PROOF_ONLY" <<< "$1"; then
-        return 0
-    fi
+    proof_mine "$1" || return 0
     if command -v ruby > /dev/null 2>&1; then
         check "$@"
         return
