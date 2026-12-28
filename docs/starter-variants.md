@@ -44,6 +44,9 @@ The `ci/` skeletons for Bitbucket and GitLab are proved by text checks only (`to
 | `tests/Feature/Models/MorphMapTest.php`, `SoftDeletePruningTest.php`, `tests/Feature/Modules/Events/AuditEventTest.php`, `tests/Feature/Routing/RouteFilesTest.php` | the morph map is complete, soft-deleted rows are pruned, an audit event is written, route files load |
 | `RunInTransaction` middleware, `Json`, `Scalar`, `StringKeyed` helpers | the transaction middleware (kept as an example) and the checked narrowing helpers for decoded JSON (the starter narrows through `Translate` and `tests/Support/Narrow.php`; a decode helper with the throwing flag is not there) |
 | `MovedClassServiceProvider`, the `Queue` enum, the stored-name aliases | moved classes and queue names for an application with real queues |
+| Server rendering, lazy chunks, asset-name and bundle-size checks, an artifact scan | rows of `catalog/frontend-react.md` and `catalog/tests-database-ci-docs.md` with no worked example |
+| `explain` helper, smoke on the new release, an alert on a failed unwatched run, the independent-of-`.env` base set-up, a guard over `strcmp` comparisons | rows of the catalogs with no worked example |
+| A document database (index contract, expiry indexes, raw collection calls, empty object and list, identifier types) | the block "Document database" of `catalog/tests-database-ci-docs.md` |
 | Livewire components, a browser smoke suite | rows of `catalog/backend-laravel.md` and `catalog/frontend-react.md` that no starter has yet |
 
 ## Done when
