@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Single quotes hold literal text on purpose.
+# shellcheck disable=SC2016
+
 # The release gate for a host that cannot require checks (a GitHub private repository on a free plan): refuse to release a commit
 # whose pull request was not green. Copy to scripts/release-gate.sh and run it first in the release pipeline.
 #

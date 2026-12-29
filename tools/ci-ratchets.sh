@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Values that another script, or a name built at run time, reads.
+# shellcheck disable=SC2034
+
 # >>> config: the project sets every value in this block; the example values are a PHP backend with a TypeScript frontend
 # Comma lists of tracked folders or files. A trailing ? means "may be missing". Empty means "none". Every row reads tracked files only
 # (git grep, git ls-files), so the generated, untracked files of a framework (bootstrap/cache, storage) are never counted: a folder
@@ -72,6 +75,7 @@ SHARED_CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kit-config.sh"
     echo "Ratchets: cannot read $SHARED_CONFIG: kit-config.sh belongs next to this script" >&2
     exit 64
 }
+# shellcheck source=/dev/null
 . "$SHARED_CONFIG"
 
 table() {
@@ -493,7 +497,7 @@ check_config_values() {
     for name in ANALYSER_SWITCHES REFACTOR_SETS FORMATTER_RULES; do
         line=$(grep "^$name=\"" "${BASH_SOURCE[0]}" | awk 'NR == 1')
         case "$line" in
-            *'\'* | *'$'* | *'`'*)
+            *\\* | *'$'* | *'`'*)
                 echo "Ratchets: $name in the config block holds a backslash, a dollar sign or a backtick: write [(] and [.] for a literal character (tools/README.md, config block)" >&2
                 return 1
                 ;;
@@ -1384,6 +1388,7 @@ selftest() {
     tmp=$(mktemp -d) || return 64
     witness="$tmp.witness"
     mkdir -p "$witness"
+    # shellcheck disable=SC2064
     trap "rm -rf \"$tmp\" \"$witness\"" EXIT
     cd "$tmp" || return 64
     git init -q . || return 64
@@ -1622,6 +1627,7 @@ selftest() {
         selftest_fail "$tool_skipped case(s) were skipped because a counter tool (php or node) is missing on this runner: install it, or the rows they test are not tested"
     fi
     if [ "$kept_cases" -gt 0 ]; then
+        # shellcheck disable=SC2086,SC2116
         echo "Self-test: $kept_cases kit case(s) count differently under the config value(s) the project kept with a reason comment ($(echo $kept_names)): the kept value is the project's decision, so they are not failures."
     fi
     echo "Self-test: $ran cases run, $SELFTEST_FAILED wrong, $skipped skipped (no such row, or a counter tool is missing); $alt_total alternatives of the regex rows, $alt_missing without a case."
@@ -1746,7 +1752,9 @@ if [ "$MODE" = "--guard" ]; then
 else
     SELF=$(git -c core.quotePath=false ls-files --full-name -- "$SCRIPT_DIR/$SCRIPT_NAME" 2> /dev/null)
 fi
-[ -n "$SELF" ] && git cat-file -e "$HEAD_SHA:$SELF" 2> /dev/null || fail "${SELF:-$SCRIPT_DIR/$SCRIPT_NAME} is not a committed file of this repository at the head (${HEAD_SHA:0:9}): commit it; on a branch that was cut before the scripts landed, merge the base branch first"
+if [ -z "$SELF" ] || ! git cat-file -e "$HEAD_SHA:$SELF" 2> /dev/null; then
+    fail "${SELF:-$SCRIPT_DIR/$SCRIPT_NAME} is not a committed file of this repository at the head (${HEAD_SHA:0:9}): commit it; on a branch that was cut before the scripts landed, merge the base branch first"
+fi
 SELF_CONFIG="$(dirname "$SELF")/kit-config.sh"
 
 BASE_SELF=""

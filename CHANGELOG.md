@@ -13,6 +13,7 @@ Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `au
 ### Fixed
 - `audit-gate.sh` and `debt-dashboard.sh`: no `... | grep -q` under `pipefail`, which can fail on a large input that does match.
 - `script-lint.sh`: a comment line that ShellCheck read as a directive, so the script failed its own check.
+- Every shipped script is lint clean at ShellCheck's lowest severity, with a reason beside each switched-off rule, and the kit's CI holds that. Taking these scripts raises `ci-lint-disable` once: add `[ratchet: ci-lint-disable] <reason>`.
 - The CI skeletons install a pinned `shellcheck` beside `actionlint`.
 
 ### Added

@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Values that another script, or a name built at run time, reads.
+# shellcheck disable=SC2034
+
 # >>> config: one group of values per tool, chosen on the command line with --format <name>; FORMATS lists the names
 FORMATS="tsc knip lint"
 # FINDING_<name>: an extended regular expression: the lines of the command's output that are findings.

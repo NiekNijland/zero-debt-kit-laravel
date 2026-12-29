@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Single quotes hold literal text on purpose.
+# shellcheck disable=SC2016
+
 # Proof for the tools. Usage: bash proof.sh [bash binary to run the tools with] [label]
 # Builds scratch repositories in a fresh folder, runs every scenario, prints the table.
 # KIT is the kit folder (default: two folders up from this file). PROOF_OUT is where the
@@ -1657,6 +1660,7 @@ for scenario_file in "$HERE"/scenarios.d/*.sh; do
     START_DIR=$(pwd)
     # shellcheck disable=SC1090
     CURRENT_FILE=$(basename "$scenario_file")
+    # shellcheck source=/dev/null
     . "$scenario_file"
     cd "$START_DIR" || exit 1
 done

@@ -32,7 +32,8 @@ cp "$KIT/tools/kit-config.sh" scripts/
 fill_placeholders
 commit "PROJ-6 chore: add kit-config.sh
 
-[ratchet: script] the shared settings"
+[ratchet: script] the shared settings
+[ratchet: ci-lint-disable] the reasoned directive of kit-config.sh"
 check_php WK01 "base with the ratchet script and without kit-config.sh: the run compares instead of stopping with 128" 0 '^todo +down +1 +1 +\+0 +ok' ratchets
 
 # ---------------------------------------------------------------- a row whose path is the whole tree

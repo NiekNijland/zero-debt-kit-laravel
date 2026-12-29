@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Single quotes hold literal text on purpose.
+# shellcheck disable=SC2016
+
 # >>> config: the project sets every value in this block; the example values are a PHP backend with a TypeScript frontend
 # Empty means: ci-ratchets.sh next to this script.
 RATCHET_SCRIPT=""
@@ -76,6 +79,7 @@ SHARED_CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/kit-config.sh"
     echo "Dashboard: cannot read $SHARED_CONFIG: kit-config.sh belongs next to this script" >&2
     exit 64
 }
+# shellcheck source=/dev/null
 . "$SHARED_CONFIG"
 
 set -uo pipefail
@@ -566,9 +570,11 @@ else
     CUT=$(($(date +%s) - DOCS_MAX_AGE_DAYS * 86400))
     # An invalid pathspec makes git fail: the row is UNKNOWN then, never 0.
     DOCS_STATUS=0
+    # shellcheck disable=SC2086
     DOCS_TRACKED=$(git -c core.quotePath=false ls-files -- $DOCS_PATHS 2> /dev/null) || DOCS_STATUS=1
     DOCS_LOG=""
     if [ "$DOCS_STATUS" -eq 0 ]; then
+        # shellcheck disable=SC2086
         DOCS_LOG=$(git -c core.quotePath=false log --name-only --no-renames --format='@%ct' -- $DOCS_PATHS 2> /dev/null) || DOCS_STATUS=1
     fi
     if [ "$DOCS_STATUS" -ne 0 ]; then

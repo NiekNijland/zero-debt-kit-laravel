@@ -74,6 +74,17 @@ final class CiRunnerExamples
                       tar -xzf gitleaks.tgz gitleaks
                       sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
                       rm gitleaks.tgz gitleaks
+                  - name: Install shellcheck
+                    if: matrix.part {is} 'repo'
+                    env:
+                      SHELLCHECK_VERSION: 0.12.0
+                      SHELLCHECK_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o shellcheck.txz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+                      echo "${SHELLCHECK_SHA256}  shellcheck.txz" | sha256sum -c -
+                      tar -xJf shellcheck.txz --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+                      sudo install -m 0755 shellcheck /usr/local/bin/shellcheck
+                      rm shellcheck.txz shellcheck
                   - name: Install actionlint
                     if: matrix.part {is} 'repo'
                     env:
@@ -120,6 +131,17 @@ final class CiRunnerExamples
                       node-version-file: .nvmrc
                   - run: composer install
                   - run: npm ci
+                  - name: Install shellcheck
+                    if: matrix.part {is} 'repo'
+                    env:
+                      SHELLCHECK_VERSION: 0.12.0
+                      SHELLCHECK_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o shellcheck.txz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+                      echo "${SHELLCHECK_SHA256}  shellcheck.txz" | sha256sum -c -
+                      tar -xJf shellcheck.txz --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+                      sudo install -m 0755 shellcheck /usr/local/bin/shellcheck
+                      rm shellcheck.txz shellcheck
                   - name: Install actionlint
                     if: matrix.part {is} 'repo'
                     env:

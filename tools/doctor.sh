@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Single quotes hold literal text on purpose.
+# shellcheck disable=SC2016
+
 # Kit doctor: which of the kit's scripts in a project's scripts/ folder have drifted from the kit's copy, and how to bring them back.
 #
 #   bash scripts/doctor.sh --kit <path to the kit folder> [--json] [--upgrade-plan [--apply]]    run in the project
@@ -598,6 +601,7 @@ if [ -n "$INSTALLED" ]; then
         for name in $INSTALLED; do
             cksum < "$TMP/proj/$name" > "$TMP/proj/$name.sum"
         done
+        # shellcheck disable=SC2086
         N_INSTALLED=$(echo $INSTALLED | wc -w | tr -d ' ')
         for c in $(git -C "$KIT" log --format=%h -- ./tools ./ci 2> /dev/null); do
             for name in $INSTALLED; do

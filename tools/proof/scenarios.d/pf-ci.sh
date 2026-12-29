@@ -42,6 +42,8 @@ pf_fill_runner() {
         -e "s/<install the frontend dependencies from the lock file>/npm ci/" \
         -e "s/GITLEAKS_VERSION: <.*/GITLEAKS_VERSION: 8.30.1/" \
         -e "s/GITLEAKS_SHA256: <.*/GITLEAKS_SHA256: $zero/" \
+        -e "s/SHELLCHECK_VERSION: <.*/SHELLCHECK_VERSION: 0.12.0/" \
+        -e "s/SHELLCHECK_SHA256: <.*/SHELLCHECK_SHA256: 0000000000000000000000000000000000000000000000000000000000000000/" \
         -e "s/ACTIONLINT_VERSION: <.*/ACTIONLINT_VERSION: 1.7.7/" \
         -e "s/ACTIONLINT_SHA256: <.*/ACTIONLINT_SHA256: $zero/" \
         -e "s#<the image of DATABASE_IMAGE in scripts/kit-config.sh>#postgres:17#" \
