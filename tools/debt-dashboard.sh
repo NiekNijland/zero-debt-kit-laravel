@@ -322,16 +322,16 @@ missing_input() {
     # A package manager that is not installed prints nothing, and a sum of two counts ($(( a + b ))) reads the empty one as 0.
     local manager
     for manager in composer npm pnpm yarn; do
-        if printf '%s' "$1" | grep -E -q "(^|[|&;(\`[:space:]])$manager[[:space:]]" && ! command -v "$manager" > /dev/null 2>&1; then
+        if grep -E -q "(^|[|&;(\`[:space:]])${manager}[[:space:]]" <<< "$1" && ! command -v "$manager" > /dev/null 2>&1; then
             printf '%s is not installed on this machine' "$manager"
             return 0
         fi
     done
-    if printf '%s' "$1" | grep -E -q '(^|[^A-Za-z-])(npm|pnpm|yarn)[[:space:]]+(outdated|ls|list)([^A-Za-z-]|$)|(^|[^A-Za-z-])npx[[:space:]]|node_modules/' && folder_missing node_modules; then
+    if grep -E -q '(^|[^A-Za-z-])(npm|pnpm|yarn)[[:space:]]+(outdated|ls|list)([^A-Za-z-]|$)|(^|[^A-Za-z-])npx[[:space:]]|node_modules/' <<< "$1" && folder_missing node_modules; then
         printf 'node_modules is missing or empty: install the dependencies first'
         return 0
     fi
-    if { printf '%s' "$1" | grep -E -q 'vendor/bin/' || { printf '%s' "$1" | grep -E -q '(^|[^A-Za-z-])composer[[:space:]]+(outdated|show)([^A-Za-z-]|$)' && ! printf '%s' "$1" | grep -q -e '--locked'; }; } && folder_missing vendor; then
+    if { grep -E -q 'vendor/bin/' <<< "$1" || { grep -E -q '(^|[^A-Za-z-])composer[[:space:]]+(outdated|show)([^A-Za-z-]|$)' <<< "$1" && ! grep -q -e '--locked' <<< "$1"; }; } && folder_missing vendor; then
         printf 'vendor is missing or empty: install the dependencies first'
         return 0
     fi

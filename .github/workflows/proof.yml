@@ -53,6 +53,12 @@ jobs:
             /bin/bash -n "$file" || status=1
           done
           exit "$status"
+      # Errors, and the pipefail race of "... | grep -q", in every script a project copies.
+      - name: shellcheck on the scripts
+        run: |
+          shellcheck --version
+          out=$(git ls-files '*.sh' ':!tools/proof/scenarios.d' | xargs shellcheck --norc -f gcc || true)
+          if grep -E ': error: |\[SC2337\]$' <<< "$out"; then exit 1; fi
       - name: node --check on the TypeScript mover
         run: node --check tools/move-ts.mjs
       - name: php -l on the example and fixture PHP

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-# shellcheck over the shell scripts and actionlint over the workflows, with a committed baseline that only shrinks.
+# Runs ShellCheck over the shell scripts and actionlint over the workflows, with a committed baseline that only shrinks.
 # Copy to scripts/script-lint.sh, next to keyed-baseline.sh.
 #
 #   bash scripts/script-lint.sh            fails on a finding the baseline lacks, and on a baseline line that is no longer found
