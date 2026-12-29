@@ -91,7 +91,7 @@ Worktree and branch, the commit plan, counts (files, ratchet rows before and aft
 
 ## Pasted from the kit
 <The lead pastes these in full, by the kind of theme, and deletes this list:
-- every theme: the section headings of the PR description (this file), and the parts of `10-hazards.md` that match the theme ("Checks and tooling" always; "Tests", "Frontend", "The refactoring tool", "Big moves" where they apply);
+- every theme: the section headings of the PR description (this file), and the parts of `10-hazards.md` that match the theme ("Checks and tooling" and "Reading real data and printing" always; "Tests", "Frontend", "The refactoring tool", "Big moves" where they apply);
 - a pattern theme: its rows of the catalog, every row one of their cells refers to ("the same guard"), and the "Reading the Guard column" paragraph;
 - a guard: "Rules for writing a guard" of `04-guards.md` C1;
 - a theme that puts tests on the real path: `10-hazards.md`, "A test with exception handling off", and the catalog row "Middleware around the next handler";

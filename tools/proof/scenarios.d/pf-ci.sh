@@ -11,9 +11,7 @@ PF_RUNNER="$KIT/ci/github-actions-runner.yml"
 
 # check_ruby: like check_php, for the scenarios that parse YAML with ruby's own library.
 check_ruby() {
-    if [ -n "${PROOF_ONLY:-}" ] && ! grep -q -E -e "$PROOF_ONLY" <<< "$1"; then
-        return 0
-    fi
+    proof_mine "$1" || return 0
     if command -v ruby > /dev/null 2>&1; then
         check "$@"
         return
@@ -44,6 +42,10 @@ pf_fill_runner() {
         -e "s/<install the frontend dependencies from the lock file>/npm ci/" \
         -e "s/GITLEAKS_VERSION: <.*/GITLEAKS_VERSION: 8.30.1/" \
         -e "s/GITLEAKS_SHA256: <.*/GITLEAKS_SHA256: $zero/" \
+        -e "s/SHELLCHECK_VERSION: <.*/SHELLCHECK_VERSION: 0.12.0/" \
+        -e "s/SHELLCHECK_SHA256: <.*/SHELLCHECK_SHA256: 0000000000000000000000000000000000000000000000000000000000000000/" \
+        -e "s/ACTIONLINT_VERSION: <.*/ACTIONLINT_VERSION: 1.7.7/" \
+        -e "s/ACTIONLINT_SHA256: <.*/ACTIONLINT_SHA256: $zero/" \
         -e "s#<the image of DATABASE_IMAGE in scripts/kit-config.sh>#postgres:17#" \
         -e "s/<backend test command, writing a clover coverage report>/composer test:unit/" \
         -e "s#<path of the clover report>#coverage/clover.xml#" \
@@ -72,7 +74,7 @@ pf_runner_yaml() {
 }
 
 if [ -f "$PF_RUNNER" ]; then
-    check_ruby PF01 "github-actions-runner.yml with its placeholders filled is a YAML document with the seven jobs" 0 '^jobs: checks,checks-result,checks-main,backend-tests,frontend-tests,smoke,scheduled$' pf_runner_yaml
+    check_ruby PF01 "github-actions-runner.yml with its placeholders filled is a YAML document with the eight jobs" 0 '^jobs: checks,checks-result,checks-main,backend-tests,frontend-tests,smoke,release-build,scheduled$' pf_runner_yaml
     check PF02 "github-actions-runner.yml: no container and no image digest outside a comment" 0 '^0$' "$SHELL_BIN" -c "grep -v -E '^[[:space:]]*#' '$PF_RUNNER' | grep -c -E 'container:|@sha256'; exit 0"
     if [ -f "$KIT/tools/proof/fixtures/ci/CiRunnerExamples.php" ]; then
         check_php PF03 "github-actions-runner.yml with its placeholders filled equals the runner example of the contract test, line for line" 0 '^same$' pf_runner_vs_example

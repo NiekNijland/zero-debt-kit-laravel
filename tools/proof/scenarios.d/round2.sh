@@ -87,6 +87,7 @@ mkdir -p "$NX_CHK/scripts" "$NX_STUBS"
     printf 'echo "stub ratchets"\n' > scripts/ci-ratchets.sh
     printf 'echo "stub dashboard $*"\n' > scripts/debt-dashboard.sh
     printf 'echo "stub commit messages"\n' > scripts/ci-commit-messages.sh
+    printf 'echo "stub script lint"\n' > scripts/script-lint.sh
     printf 'threshold: 50\n' > scripts/coverage-floor.txt
     git add -A
     git commit -q -m "PROJ-1 chore: base"

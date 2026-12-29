@@ -204,7 +204,7 @@ check_php RX39 "test-skip with an empty TEST_SKIP_PATHS counts 0 and does not co
 
 # ---------------------------------------------------------------- a row whose files did not change is counted once
 branch x21
-printf 'a note\n' > rx40-note.txt
+printf 'a note\n' > rx40-note.md
 commit "PROJ-5 docs: a file that no row reads"
 mkdir -p "$ROOT/gitlog"
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexec "%s" "$@"\n' "$ROOT/gitlog/calls" "$(command -v git)" > "$ROOT/gitlog/git"

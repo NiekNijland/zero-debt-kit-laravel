@@ -53,6 +53,17 @@ jobs:
             /bin/bash -n "$file" || status=1
           done
           exit "$status"
+      # Every script a project copies is lint clean, so its first script-lint baseline holds only its own findings.
+      - name: shellcheck on the scripts
+        env:
+          SHELLCHECK_VERSION: 0.12.0
+          SHELLCHECK_SHA256: 28827970d4166f58329182a0593f506ea54b40e34f18414ff43392baff9dc754
+        run: |
+          curl -sSfL -o shellcheck.txz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+          echo "${SHELLCHECK_SHA256}  shellcheck.txz" | sha256sum -c -
+          tar -xJf shellcheck.txz --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+          git ls-files -z '*.sh' ':!tools/proof/scenarios.d' | xargs -0 ./shellcheck --norc -f gcc
+          rm shellcheck.txz shellcheck
       - name: node --check on the TypeScript mover
         run: node --check tools/move-ts.mjs
       - name: php -l on the example and fixture PHP

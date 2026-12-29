@@ -67,7 +67,7 @@ check RT10b "P5-1 doctor --apply: says which rows, values and task lines it carr
 # A kit folder without git history cannot tell a kit change from a project edit: the rows are listed and --apply keeps them.
 mkdir -p "$RT/kit-nogit"
 cp -R "$RTK/tools" "$RTK/ci" "$RTK/VERSION" "$RT/kit-nogit/"
-check RT11 "P5-1 doctor without a kit history: rows that differ are listed as differing, not carried" 0 'differ from the kit.s and equal no kit commit.s .*: analyser-level todo' "$SHELL_BIN" "$KIT/tools/doctor.sh" --kit "$RT/kit-nogit" --project "$RT/p-stale"
+check RT11 "P5-1 doctor without a kit history: rows that differ are listed as differing, not carried" fail 'differ from the kit.s and equal no kit commit.s .*: analyser-level todo' "$SHELL_BIN" "$KIT/tools/doctor.sh" --kit "$RT/kit-nogit" --project "$RT/p-stale"
 
 # ---------------------------------------------------------------- checks.sh: a part that reads no base runs in CI without one (P5-6)
 RTC="$RT/checks"

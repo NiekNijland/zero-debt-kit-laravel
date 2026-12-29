@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+# Single quotes hold literal text on purpose.
+# shellcheck disable=SC2016
+
 # Kit doctor: which of the kit's scripts in a project's scripts/ folder have drifted from the kit's copy, and how to bring them back.
 #
 #   bash scripts/doctor.sh --kit <path to the kit folder> [--json] [--upgrade-plan [--apply]]    run in the project
@@ -7,7 +10,7 @@
 #
 # A project copies the kit's scripts into scripts/ and fills the config block of each ("# >>> config" to "# <<< config"). This
 # tool compares every installed script with the kit's copy while IGNORING what the project owns: the config block, the rows of the
-# ratchet table in ci-ratchets.sh and the commands of the task lines in checks.sh. It reports per script:
+# ratchet table in ci-ratchets.sh and the commands of the task lines that hold a <placeholder> in the kit's copy. It reports per script:
 #   identical        the body is the kit's and every config value is the kit's default
 #   config-differs   the body is the kit's; some config values are the project's own decisions (listed by key)
 #   body-differs     the body is not the kit's (a short diff summary and line counts; the older kit commit it equals, if any)
@@ -84,12 +87,12 @@ PROJECT=$(cd "$PROJECT" && pwd)
 SDIR="$PROJECT/$SCRIPTS_DIR"
 [ -d "$SDIR" ] || { echo "Doctor: $SDIR does not exist: the project has no kit scripts installed" >&2; exit 64; }
 
-# name:required (1) or optional (0). The kit path of a name is ci/ for checks.sh and prepush.sh, tools/ for the others.
-NAMES="ci-ratchets.sh:1 debt-dashboard.sh:1 ci-commit-messages.sh:1 ci-parallel.sh:1 keyed-baseline.sh:0 audit-gate.sh:0 mutation.sh:0 checks.sh:1 prepush.sh:0 kit-config.sh:1 doctor.sh:0"
+# name:required (1) or optional (0). The kit path of a name is ci/ for checks.sh, prepush.sh and release-build.sh, tools/ for the others.
+NAMES="ci-ratchets.sh:1 debt-dashboard.sh:1 ci-commit-messages.sh:1 ci-parallel.sh:1 keyed-baseline.sh:0 audit-gate.sh:0 mutation.sh:0 checks.sh:1 prepush.sh:0 kit-config.sh:1 doctor.sh:0 script-lint.sh:1 release-gate.sh:0 artifact-scan.sh:0 alert-failure.sh:0 release-build.sh:0 ssr-selfcontained.mjs:0 bundle-budget.mjs:0 names-stable.mjs:0"
 
 kit_path() {
     case "$1" in
-        checks.sh | prepush.sh) echo "ci/$1" ;;
+        checks.sh | prepush.sh | release-build.sh) echo "ci/$1" ;;
         *) echo "tools/$1" ;;
     esac
 }
@@ -103,9 +106,11 @@ mkdir -p "$TMP/kit" "$TMP/proj" "$TMP/out"
 # With OWNED_FILE (the names of the table rows the project defined itself) the lines of those rows in the two fixtures of the body
 # (the EXTRA rows and the self-test CASES) are left out too: a row of the project's own has its own cases, and they are its own.
 # With a file of task keys ("<name>#<n>" per line: the kit's tasks) a task line of another key is a task the project added: left out.
+# With LITERAL_FILE (the keys of the kit's tasks that hold no <placeholder>) those lines are kept whole, so they are compared.
 normalize() {
-    awk -v known="${1:-}" -v owned="${OWNED_FILE:-}" '
+    awk -v known="${1:-}" -v owned="${OWNED_FILE:-}" -v literal="${LITERAL_FILE:-}" '
         BEGIN {
+            if (literal != "") while ((getline l < literal) > 0) L[l] = 1
             if (known != "") while ((getline l < known) > 0) K[l] = 1
             if (owned != "") while ((getline l < owned) > 0) O[l] = 1
         }
@@ -122,6 +127,7 @@ normalize() {
             name = $0; sub(/^[[:space:]]+"/, "", name); sub(/::.*/, "", name)
             tn[name]++
             if (known != "" && !((name "#" tn[name]) in K)) next
+            if ((name "#" tn[name]) in L) { print; next }
             line = $0; sub(/::.*"$/, "::...\"", line); print line; next
         }
         { print }'
@@ -272,6 +278,11 @@ task_lines() { # task_lines <file>: "<name>#<n><TAB><whole line>" outside the co
         }' "$1"
 }
 
+# literal_keys <kit file>: the keys of the kit's task lines that hold no <placeholder>: the project has nothing to fill in there.
+literal_keys() {
+    task_lines "$1" | awk -F'\t' '$2 !~ /<[a-z][^<>]*>/ { print $1 }'
+}
+
 # project_only_tasks <project file> <file of the kit's task keys>: "<anchor><TAB><line>" for every task line the kit's file lacks; the anchor is
 # the key of the last task line before it that the kit has ("#first" when none): the line goes back right after it.
 project_only_tasks() {
@@ -283,6 +294,14 @@ table_lines() { # table_lines <file>: the rows of the ratchet table, as written
 }
 
 has_table() { grep -q "^    cat <<'TABLE'\$" "$1"; }
+# parses <script name> <file>: the merged file is read by the interpreter of its name.
+parses() {
+    case "$1" in
+        *.mjs) node --input-type=module --check < "$2" 2> /dev/null ;;
+        *) bash -n "$2" 2> /dev/null ;;
+    esac
+}
+
 has_block() { grep -q '^# >>> config' "$1" && grep -q '^# <<< config' "$1"; }
 
 extra_lines() { # extra_lines <file>: the rows of the EXTRA fixture of ci-ratchets.sh (the rows tools/README.md "Adding a row" names)
@@ -430,6 +449,8 @@ for pair in $NAMES; do
             owned_rows "$kfile" "$pfile" "$TMP/h-$name.rows" > "$TMP/owned.$name"
             [ ! -s "$TMP/owned.$name" ] || OWNED_FILE="$TMP/owned.$name"
         fi
+        literal_keys "$kfile" > "$TMP/kit/$name.literal"
+        LITERAL_FILE="$TMP/kit/$name.literal"
         normalize < "$kfile" > "$TMP/kit/$name"
         task_lines "$kfile" | cut -f1 > "$TMP/kit/$name.taskkeys"
         normalize "$TMP/kit/$name.taskkeys" < "$pfile" > "$TMP/proj/$name"
@@ -580,6 +601,7 @@ if [ -n "$INSTALLED" ]; then
         for name in $INSTALLED; do
             cksum < "$TMP/proj/$name" > "$TMP/proj/$name.sum"
         done
+        # shellcheck disable=SC2086
         N_INSTALLED=$(echo $INSTALLED | wc -w | tr -d ' ')
         for c in $(git -C "$KIT" log --format=%h -- ./tools ./ci 2> /dev/null); do
             for name in $INSTALLED; do
@@ -587,8 +609,13 @@ if [ -n "$INSTALLED" ]; then
                 if git -C "$KIT" cat-file -e "$c:./$(kit_path "$name")" 2> /dev/null; then
                     OWNED_FILE=""
                     [ ! -s "$TMP/owned.$name" ] || OWNED_FILE="$TMP/owned.$name"
-                    sum=$(git -C "$KIT" show "$c:./$(kit_path "$name")" 2> /dev/null | normalize | cksum)
-                    [ "$sum" != "$(cat "$TMP/proj/$name.sum")" ] || hit=1
+                    git -C "$KIT" show "$c:./$(kit_path "$name")" > "$TMP/h-at" 2> /dev/null
+                    literal_keys "$TMP/h-at" > "$TMP/h-at.literal"
+                    LITERAL_FILE="$TMP/h-at.literal"
+                    sum=$(normalize < "$TMP/h-at" | cksum)
+                    want=$(cat "$TMP/proj/$name.sum")
+                    [ ! -s "$TMP/kit/$name.taskkeys" ] || want=$(normalize "$TMP/kit/$name.taskkeys" < "$SDIR/$name" | cksum)
+                    [ "$sum" != "$want" ] || hit=1
                 fi
                 printf '%s\t%s\t%s\n' "$c" "$name" "$hit" >> "$TMP/hist"
             done
@@ -772,6 +799,10 @@ if [ "$APPLY" -eq 1 ]; then
                 awk -F'\t' -v keys="$(cat "$TMP/out/$name.staletasks")" 'BEGIN { n = split(keys, a, ","); for (i = 1; i <= n; i++) drop[a[i]] = 1 } !($1 in drop)' "$taskfile" > "$taskfile.2" && mv "$taskfile.2" "$taskfile"
                 echo "Doctor: $SCRIPTS_DIR/$name: task lines the kit changed are the kit's again: $(cat "$TMP/out/$name.staletasks")" >&2
             fi
+            # A task line the kit holds no <placeholder> in is the kit's: the project's version of it is not carried.
+            replaced=$(awk -F'\t' 'FILENAME == ARGV[1] { l[$1] = 1; next } FILENAME == ARGV[2] { k[$1] = $2; next } ($1 in l) && k[$1] != $2 { printf "%s%s", sep, $1; sep = "," }' "$TMP/kit/$name.literal" <(task_lines "$kfile") "$taskfile")
+            [ -z "$replaced" ] || echo "Doctor: $SCRIPTS_DIR/$name: task lines without a placeholder in the kit are the kit's again: $replaced" >&2
+            awk -F'\t' 'FILENAME == ARGV[1] { l[$1] = 1; next } !($1 in l)' "$TMP/kit/$name.literal" "$taskfile" > "$taskfile.3" && mv "$taskfile.3" "$taskfile"
             ownlines=""
             if [ -s "$TMP/owned.$name" ]; then
                 own_lines "$pfile" "$TMP/owned.$name" > "$TMP/proj/$name.ownlines"
@@ -786,7 +817,8 @@ if [ "$APPLY" -eq 1 ]; then
             [ ! -x "$pfile" ] || chmod +x "$tmpf"
             OWNED_FILE=""
             [ ! -s "$TMP/owned.$name" ] || OWNED_FILE="$TMP/owned.$name"
-            if ! normalize "$TMP/kit/$name.taskkeys" < "$tmpf" | cmp -s - "$TMP/kit/$name" || ! bash -n "$tmpf" 2> /dev/null; then
+            LITERAL_FILE="$TMP/kit/$name.literal"
+            if ! normalize "$TMP/kit/$name.taskkeys" < "$tmpf" | cmp -s - "$TMP/kit/$name" || ! parses "$name" "$tmpf"; then
                 echo "Doctor: the merged $SCRIPTS_DIR/$name did not verify (body differs from the kit's or does not parse): left unchanged" >&2
                 rm -f "$tmpf"
                 FAILED=1

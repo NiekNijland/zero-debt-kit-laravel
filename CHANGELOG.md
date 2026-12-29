@@ -6,9 +6,60 @@ version, and every release says which scripts changed, because a project's copie
 
 No version is tagged yet; v0.12.0 will be the first tag. The versions before 0.9.0 are reconstructed from the history of the repository and are grouped by theme.
 
-## [Unreleased]
+## [0.15.0] - 2026-12-28
 
+Changed scripts: `ci-ratchets.sh`, `debt-dashboard.sh`, `keyed-baseline.sh`, `audit-gate.sh`, `doctor.sh`. New scripts: `script-lint.sh`, `release-gate.sh`, `artifact-scan.sh`, `ssr-selfcontained.mjs`, `bundle-budget.mjs`, `names-stable.mjs`, `alert-failure.sh`, `release-build.sh`.
+
+### Fixed
+- `audit-gate.sh` and `debt-dashboard.sh`: no `... | grep -q` under `pipefail`, which can fail on a large input that does match.
+- `script-lint.sh`: a comment line that ShellCheck read as a directive, so the script failed its own check.
+- Every shipped script is lint clean at ShellCheck's lowest severity, with a reason beside each switched-off rule, and the kit's CI holds that. Taking these scripts raises `ci-lint-disable` once: add `[ratchet: ci-lint-disable] <reason>`.
+- The CI skeletons install a pinned `shellcheck` beside `actionlint`.
+
+### Added
+- The proof suite runs a full run in parallel (`PROOF_JOBS`), and `PROOF_LIST` and `PROOF_ONLY` see the scenarios of the helpers that wrap `check`.
+- `ci-ratchets.sh`: 28 rows for the ways to weaken a check (coverage thresholds, test includes, excludes, timeouts and strictness, analyser paths, excludes and includes, `tsconfig` lists and flags, formatter and unused-code ignores, secret-scan ignores, audit and package overrides, shell and workflow lint disables, exemption lists in guards), the method `sum`, and the config keys `TEST_RUNNER_CONFIG`, `FRONTEND_TEST_CONFIG`, `FORMATTER_IGNORE`, `UNUSED_CONFIG`, `SECRET_SCAN_IGNORE`, `SECRET_SCAN_CONFIG`, `JS_MANIFEST`, `GUARD_PATHS`. A project's table is its own: it takes the rows it wants, and each passes as a new row in the pull request that adds it.
+- `debt-dashboard.sh`: `HELD_ROWS`, the rows that hold the size of a config and that `--final` does not fail.
+- `tools/script-lint.sh`: shellcheck and actionlint with a shrink-only baseline, the task `Script lint` of the `repo` part.
+- `tools/release-gate.sh` and `ci/github-actions-release.yml`: a release refuses a commit whose pull request was not green.
+- `tools/artifact-scan.sh`, `tools/ssr-selfcontained.mjs`, `tools/bundle-budget.mjs` (with `bundle-budgets.json`) and `tools/names-stable.mjs`: checks of the built artifact and assets.
+- `ci/release-build.sh`: the release build steps, run on every pull request by the new `release-build` job of the pipeline skeletons.
+- `tools/alert-failure.sh` and `ci/github-actions-alert.yml`: a failed scheduled run, or two failed pushes in a row, reaches someone.
+- Catalog, backend: deploy-safe caching (`serializable_classes`, a version and shape fingerprint per key), the order job timeout < worker timeout < `retry_after`, `uniqueFor` on unique jobs, stored payloads of queued classes that the head can still read, explicit HTTP timeouts, `.env.example` in both directions, a list of the guest routes that change something, `strcmp` read by its sign.
+- Catalog, frontend: one helper for lazy chunks, a time limit, fallback and count for server rendering, no release id in built assets, bundle budgets.
+- Catalog, tests and CI: runner strictness with the block in `templates/tool-configs.md`, a test run independent of the local `.env`, a block for document databases, `explain` tests for hot queries, start what you ship, smoke on the new release before it takes traffic, an artifact scan with a self-test that runs the scan, shell and workflow lint, a release gate for hosts without branch protection, an alert for a run nobody watches, translation placeholders and plurals.
+- `04-guards.md` C4: the optional reuse of a verified tree; the code-owners rule covers the configs that decide what a check sees.
+- `10-hazards.md`: "Reading real data and printing", "Queues, logs and deploys", "Small traps", and that a report mode is not a pass. `07-process.md`, `08-builder-rules.md` and `09-reviewer-brief.md`: check and merge are two commands, a bug is reproduced before it is fixed, a green signal nearby is no proof.
+- `reference-project/README.md` and `docs/starter-variants.md`: the starter has a frontend.
+- The guards named here as starter files (`CacheAllowlistGuard`, `CacheKeyVersionGuard`, `QueueTimeoutChainGuard`, `QueuePayloadGuard`, `HttpTimeoutGuard`, `EnvExampleGuard`, `TranslationParityGuard`, the guest-route coverage test) are built in the starter; rows without a worked example say so.
+
+### Changed
+- `GUARDED_FILES` covers the configs that decide what a check sees and the new scripts: changing one now needs `[ratchet: script] <reason>`. A project that set its own `GUARDED_FILES` adds them by hand.
+- Baselines, the package manifests and the bundle budgets are not guarded files, so that a tag stays rare enough to be read: a shrunk baseline, a dependency bump and a lower or new budget are free. `ci-ratchets.sh` compares them entry by entry and fails only what can weaken a check: a new or widened baseline entry (also a swap that leaves a row's count unchanged), a changed manifest script or tool setting, a removed development dependency, a raised budget or new exemption. New config key `BUNDLE_BUDGETS`. `ci/CODEOWNERS.example` still names all of these.
+- `UNCOUNTED_PATHS` names the three `.mjs` tools in `scripts/`. A project that set its own value adds them.
+- The new `max` rows are in `OVERRIDE_AT_ZERO`.
+- `--head` says on standard error that it compares nothing.
+- `ci/checks.sh` has the task `Script lint`; `keyed-baseline.sh` has the format `lint`; `doctor.sh` compares the new scripts; the CI image example holds `shellcheck`. A project that upgrades adds `script-lint.sh`, installs `shellcheck` and `actionlint`, writes the baseline once with `bash scripts/script-lint.sh --init`, and requires the check `release-build`.
+- A file of `GUARDED_FILES` that a pull request adds needs the tag, once the ratchet script is on the base; `.github/actionlint.yml` is in the list and in `ci/CODEOWNERS.example`.
+- A new baseline or ignore file is compared with an empty one; a renamed source file takes its baseline entries along without a tag; JSON files in `KEYED_BASELINES` are not compared.
+- `debt-dashboard.sh`: `HELD_ROWS` also holds `tsconfig-exclude` and `frontend-test-timeouts`. A project that set its own value adds them.
+- The scheduled jobs of the pipeline skeletons install no linter: they run the dashboard and the mutation run.
+- `doctor.sh` compares a task line that holds no `<placeholder>` in the kit's copy.
 - `ci-ratchets.sh` counts a row once when its definition is the same on the merge base and the head and `git diff` finds no change in its files between the two: the merge-base count is the head count. On a pull request that touches few files most rows skip their second count; in one project the script went from 41 to 13 seconds on its runner. Scenario RX40 counts the `git grep` calls on the merge base for a branch that changes a file no row reads.
+
+### Fixed
+- `ci-ratchets.sh` stopped with exit 128 and no message when the merge base had the script and no `kit-config.sh`.
+- A row whose path is `.` failed as missing, and `.` in the source paths covered no file.
+- The `const` method missed typed class constants, and `number` read `20_000` as 20 or failed.
+- `test-skip` counted query and collection methods (`->skip(10)`, `->skipWhile()`), and `frontend-test-skip` counted a function named `fit`.
+- The self-test failed when two rows excluded the same file.
+- A table of the merge base in an older form was not read, so every row was new.
+- A `block` row over a folder counted the folder's listing, so it counted nothing.
+- An emptied analyser baseline (`ignoreErrors: []`) read as a new entry, and an entry moved into a new baseline file was not compared.
+- A development dependency swapped for a `file:`, `link:`, `npm:`, git or URL source passed as a version bump.
+- `test-skip` missed `})->skip($condition);`, and `frontend-test-skip` missed `fit(name, ...)` and `xit(name, ...)` with a title from a variable.
+- `alert-failure.sh` could alert nobody when two push runs ran side by side and the newer failed first.
+- `artifact-scan.sh` passed `.env.prod`, `.env.acceptance` and `config/.env.dev`, and missed a private key written with literal `\r\n` in a string.
 
 ## [0.14.0] - 2026-12-09
 

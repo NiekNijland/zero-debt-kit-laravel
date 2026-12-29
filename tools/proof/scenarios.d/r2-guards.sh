@@ -32,6 +32,11 @@ if [ -n "$RGSTARTER" ] && [ -d "$RGSTARTER/tests/Support/Architecture" ]; then
     check RG09 "the guards of the starter (STARTER_DIR) count 0 lines of the row loose-comparisons" 0 '^0$' rg_row_count loose-comparisons "$RGSTARTER"/tests/Support/Architecture/*.php
     check RG03 "the guards of the starter (STARTER_DIR) count 0 lines of the row comments (the tags stay, the prose is gone)" 0 '^0$' rg_row_count comments "$RGSTARTER"/tests/Support/Architecture/*.php
     check RG04 "TypedReceivers of the starter reads its stacks through end() and never through a key it has not checked (the analyser's offsetAccess errors)" 0 '^0$' "$SHELL_BIN" -c "grep -c 'array_key_last' '$RGSTARTER/tests/Support/Architecture/TypedReceivers.php'; exit 0"
+else
+    proof_skip RG08 "the guards of the starter (STARTER_DIR) count 0 lines of the row byte-string-functions" STARTER_DIR
+    proof_skip RG09 "the guards of the starter (STARTER_DIR) count 0 lines of the row loose-comparisons" STARTER_DIR
+    proof_skip RG03 "the guards of the starter (STARTER_DIR) count 0 lines of the row comments (the tags stay, the prose is gone)" STARTER_DIR
+    proof_skip RG04 "TypedReceivers of the starter reads its stacks through end() and never through a key it has not checked (the analyser's offsetAccess errors)" STARTER_DIR
 fi
 
 rg_lint() {
@@ -59,6 +64,10 @@ rg_fill_skeleton() {
         -e "s/<install dependencies from the lock file>/composer install/" \
         -e "s/GITLEAKS_VERSION: <.*/GITLEAKS_VERSION: 8.30.1/" \
         -e "s/GITLEAKS_SHA256: <.*/GITLEAKS_SHA256: $zero/" \
+        -e "s/SHELLCHECK_VERSION: <.*/SHELLCHECK_VERSION: 0.12.0/" \
+        -e "s/SHELLCHECK_SHA256: <.*/SHELLCHECK_SHA256: 0000000000000000000000000000000000000000000000000000000000000000/" \
+        -e "s/ACTIONLINT_VERSION: <.*/ACTIONLINT_VERSION: 1.7.7/" \
+        -e "s/ACTIONLINT_SHA256: <.*/ACTIONLINT_SHA256: $zero/" \
         -e "s/GH_VERSION: <.*/GH_VERSION: 2.106.0/" \
         -e "s/GH_SHA256: <.*/GH_SHA256: $zero/" \
         -e "s#<the image of DATABASE_IMAGE in scripts/kit-config.sh>#postgres:17#" \

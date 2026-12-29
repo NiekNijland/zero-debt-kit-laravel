@@ -1,0 +1,51 @@
+{
+  "_card-CdvTrXqZ.js": {
+    "file": "assets/card-CdvTrXqZ.js",
+    "name": "card",
+    "imports": [
+      "resources/js/app.jsx"
+    ]
+  },
+  "resources/js/app.jsx": {
+    "file": "assets/app-BHMzZHJK.js",
+    "name": "app",
+    "src": "resources/js/app.jsx",
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/pages/about.jsx",
+      "resources/js/pages/home.jsx"
+    ]
+  },
+  "resources/js/components/dialog.jsx": {
+    "file": "assets/dialog-BXISHfG4.js",
+    "name": "dialog",
+    "src": "resources/js/components/dialog.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.jsx"
+    ]
+  },
+  "resources/js/pages/about.jsx": {
+    "file": "assets/about-DMaCTy2l.js",
+    "name": "about",
+    "src": "resources/js/pages/about.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_card-CdvTrXqZ.js",
+      "resources/js/app.jsx"
+    ],
+    "dynamicImports": [
+      "resources/js/components/dialog.jsx"
+    ]
+  },
+  "resources/js/pages/home.jsx": {
+    "file": "assets/home-yN28WgHx.js",
+    "name": "home",
+    "src": "resources/js/pages/home.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "_card-CdvTrXqZ.js",
+      "resources/js/app.jsx"
+    ]
+  }
+}

@@ -22,6 +22,7 @@ if [ -f "$KIT/ci/checks.sh" ] && [ -f "$KIT/ci/prepush.sh" ]; then
         printf 'echo "stub ratchets"\n' > scripts/ci-ratchets.sh
         printf 'echo "stub dashboard $*"\n' > scripts/debt-dashboard.sh
         printf 'echo "stub commit messages"\n' > scripts/ci-commit-messages.sh
+        printf 'echo "stub script lint"\n' > scripts/script-lint.sh
         printf 'threshold: 50\n' > scripts/coverage-floor.txt
         printf '<?xml version="1.0"?><coverage><project><metrics statements="10" coveredstatements="6"/></project></coverage>\n' > "$ROOT/cx-clover.xml"
         git add -A
@@ -89,7 +90,7 @@ if [ -f "$KIT/ci/github-actions.yml" ]; then
     check CX20 "github-actions.yml: merge-first, no CHECK_HEAD and no checkout ref outside a comment" 0 '^0$' "$SHELL_BIN" -c "grep -v -E '^[[:space:]]*#' '$KIT/ci/github-actions.yml' | grep -c -E 'CHECK_HEAD|^[[:space:]]+ref:'; exit 0"
     check CX21 "github-actions.yml: a concurrency group that cancels pull requests only, and the aggregate required check" 0 '^2$' "$SHELL_BIN" -c "grep -c -E \"^  cancel-in-progress: .*== 'pull_request'|^  checks-result:\" '$KIT/ci/github-actions.yml'"
     check CX22 "github-actions.yml: every database service has its password variable and a health check (3 services, comments left out)" 0 '^3 3$' "$SHELL_BIN" -c "grep -v -E '^[[:space:]]*#' '$KIT/ci/github-actions.yml' > '$ROOT/cx-skeleton-code.yml'; echo \"\$(grep -c 'POSTGRES_PASSWORD: ci' '$ROOT/cx-skeleton-code.yml') \$(grep -c -e '--health-cmd' '$ROOT/cx-skeleton-code.yml')\""
-    check CX23 "github-actions.yml: every checkout has the full history (6 checkouts, 6 fetch-depth lines)" 0 '^6 6$' "$SHELL_BIN" -c "echo \"\$(grep -c -E '^      - uses: actions/checkout@' '$KIT/ci/github-actions.yml') \$(grep -c -E '^          fetch-depth: 0' '$KIT/ci/github-actions.yml')\""
+    check CX23 "github-actions.yml: every checkout has the full history (7 checkouts, 7 fetch-depth lines)" 0 '^7 7$' "$SHELL_BIN" -c "echo \"\$(grep -c -E '^      - uses: actions/checkout@' '$KIT/ci/github-actions.yml') \$(grep -c -E '^          fetch-depth: 0' '$KIT/ci/github-actions.yml')\""
     check CX24 "github-actions.yml: the file is not a copy for the existing workflow: it names itself kit-checks.yml" 0 '[Cc]opy this file to \.github/workflows/kit-checks\.yml' "$SHELL_BIN" -c "tr '\n' ' ' < '$KIT/ci/github-actions.yml' | sed -E 's/#//g; s/  +/ /g' | grep -o -i 'copy this file to .github/workflows/kit-checks.yml'"
 fi
 
@@ -106,6 +107,10 @@ cx_fill_github() {
         -e "s/<install dependencies from the lock file>/composer install/" \
         -e "s/GITLEAKS_VERSION: <.*/GITLEAKS_VERSION: 8.30.1/" \
         -e "s/GITLEAKS_SHA256: <.*/GITLEAKS_SHA256: $zero/" \
+        -e "s/SHELLCHECK_VERSION: <.*/SHELLCHECK_VERSION: 0.12.0/" \
+        -e "s/SHELLCHECK_SHA256: <.*/SHELLCHECK_SHA256: 0000000000000000000000000000000000000000000000000000000000000000/" \
+        -e "s/ACTIONLINT_VERSION: <.*/ACTIONLINT_VERSION: 1.7.7/" \
+        -e "s/ACTIONLINT_SHA256: <.*/ACTIONLINT_SHA256: $zero/" \
         -e "s/GH_VERSION: <.*/GH_VERSION: 2.106.0/" \
         -e "s/GH_SHA256: <.*/GH_SHA256: $zero/" \
         -e "s#<the image of DATABASE_IMAGE in scripts/kit-config.sh>#postgres:17#" \

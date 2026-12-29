@@ -42,6 +42,7 @@ workflow:
 
 stages:
   - verify
+  - alert
 
 checks:
   stage: verify
@@ -57,7 +58,7 @@ checks:
     CHECK_HEAD: $CI_COMMIT_SHA
   script:
     - <install dependencies from the lock file>
-    - <install gitleaks at a pinned version, checked against its checksum>
+    - <install gitleaks, shellcheck and actionlint at pinned versions, checked against their checksums (actionlint only where scripts/script-lint.sh reads a workflow folder; set its WORKFLOW_DIR="" here)>
     - bash scripts/checks.sh --part $PART
 
 checks-main:
@@ -70,6 +71,7 @@ checks-main:
     - if: $CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH || $CI_COMMIT_BRANCH == "<other deploying branch>")
   script:
     - <install dependencies from the lock file>
+    - <install shellcheck and actionlint at pinned versions, checked against their checksums (the repo part runs "Script lint")>
     - bash scripts/checks.sh --main --part $PART
 
 backend-tests:
@@ -118,6 +120,29 @@ smoke:
     - <install dependencies from the lock file>
     - <boot the stack with seeded data and the production drivers (cache store, queue, database engine)>
     - <smoke suite command, in a browser where the project has a frontend, after installing that browser at a pinned version>
+
+release-build:
+  stage: verify
+  interruptible: true
+  timeout: <maximum minutes> minutes
+  rules:
+    - if: $CI_PIPELINE_SOURCE != "schedule"
+  script:
+    - bash scripts/release-build.sh
+
+# A scheduled run or a push to a deploying branch is watched by nobody. ALERT_WEBHOOK_URL is a CI/CD variable of the project
+# (masked). GitLab's own failure mail goes to one person; this message goes where the team reads. Every failed run alerts here:
+# the history that "two in a row" needs is not read on this host.
+alert:
+  stage: alert
+  timeout: 5 minutes
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_PIPELINE_SOURCE == "push"
+      when: on_failure
+  script:
+    - >
+      ALERT_CHANNEL=webhook ALERT_EVENT="$CI_PIPELINE_SOURCE" ALERT_CONCLUSION=failure ALERT_NAME="$CI_PROJECT_PATH"
+      ALERT_BRANCH="$CI_COMMIT_BRANCH" ALERT_RUN_URL="$CI_PIPELINE_URL" bash scripts/alert-failure.sh
 
 scheduled:
   stage: verify

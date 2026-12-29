@@ -22,6 +22,7 @@ st_stub_repo() {
         printf 'echo "stub ratchets $*"\n' > scripts/ci-ratchets.sh
         printf 'echo "stub dashboard $*"\n' > scripts/debt-dashboard.sh
         printf 'echo "stub commit messages"\n' > scripts/ci-commit-messages.sh
+        printf 'echo "stub script lint"\n' > scripts/script-lint.sh
         git add -A
         git commit -q -m "PROJ-1 chore: base"
     ) > /dev/null 2>&1
@@ -127,6 +128,9 @@ if command -v composer > /dev/null 2>&1 && [ -n "$AUTOLOAD_ROW" ]; then
     (cd "$ST/autoload" && composer install -q --no-interaction) > /dev/null 2>&1
     check ST10 "the autoload-conformance command counts the class the autoloader skips" 0 '^1$' "$SHELL_BIN" -c "cd '$ST/autoload' && $AUTOLOAD_ROW"
     check ST10b "the autoload-conformance command writes nothing into vendor" 0 '^unchanged$' "$SHELL_BIN" -c "cd '$ST/autoload' && before=\$(find vendor -type f -exec cksum {} + | sort | cksum) && $AUTOLOAD_ROW > /dev/null; after=\$(find vendor -type f -exec cksum {} + | sort | cksum); [ \"\$before\" = \"\$after\" ] && echo unchanged"
+else
+    proof_skip ST10 "the autoload-conformance command counts the class the autoloader skips" composer
+    proof_skip ST10b "the autoload-conformance command writes nothing into vendor" composer
 fi
 
 # ---------------------------------------------------------------- finding 20 and 9: the defaults follow SOURCE_PATHS, generated files are not read

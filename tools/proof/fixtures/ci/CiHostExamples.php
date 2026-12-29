@@ -68,6 +68,28 @@ final class CiHostExamples
                       tar -xzf gitleaks.tgz gitleaks
                       install -m 0755 gitleaks /usr/local/bin/gitleaks
                       rm gitleaks.tgz gitleaks
+                  - name: Install shellcheck
+                    if: matrix.part {is} 'repo'
+                    env:
+                      SHELLCHECK_VERSION: 0.12.0
+                      SHELLCHECK_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o shellcheck.txz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+                      echo "${SHELLCHECK_SHA256}  shellcheck.txz" | sha256sum -c -
+                      tar -xJf shellcheck.txz --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+                      install -m 0755 shellcheck /usr/local/bin/shellcheck
+                      rm shellcheck.txz shellcheck
+                  - name: Install actionlint
+                    if: matrix.part {is} 'repo'
+                    env:
+                      ACTIONLINT_VERSION: 1.7.7
+                      ACTIONLINT_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+                      echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+                      tar -xzf actionlint.tgz actionlint
+                      install -m 0755 actionlint /usr/local/bin/actionlint
+                      rm actionlint.tgz actionlint
                   - run: bash scripts/checks.sh --part ${{ matrix.part }}
 
               checks-result:
@@ -96,6 +118,28 @@ final class CiHostExamples
                     with:
                       fetch-depth: 0
                   - run: composer install
+                  - name: Install shellcheck
+                    if: matrix.part {is} 'repo'
+                    env:
+                      SHELLCHECK_VERSION: 0.12.0
+                      SHELLCHECK_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o shellcheck.txz "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
+                      echo "${SHELLCHECK_SHA256}  shellcheck.txz" | sha256sum -c -
+                      tar -xJf shellcheck.txz --strip-components=1 "shellcheck-v${SHELLCHECK_VERSION}/shellcheck"
+                      install -m 0755 shellcheck /usr/local/bin/shellcheck
+                      rm shellcheck.txz shellcheck
+                  - name: Install actionlint
+                    if: matrix.part {is} 'repo'
+                    env:
+                      ACTIONLINT_VERSION: 1.7.7
+                      ACTIONLINT_SHA256: 0000000000000000000000000000000000000000000000000000000000000000
+                    run: |
+                      curl -sSfL -o actionlint.tgz "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+                      echo "${ACTIONLINT_SHA256}  actionlint.tgz" | sha256sum -c -
+                      tar -xzf actionlint.tgz actionlint
+                      install -m 0755 actionlint /usr/local/bin/actionlint
+                      rm actionlint.tgz actionlint
                   - run: bash scripts/checks.sh --main --part ${{ matrix.part }}
 
               backend-tests:
@@ -159,6 +203,18 @@ final class CiHostExamples
                   - run: composer install
                   - run: php artisan serve --env=ci &
                   - run: npx playwright test
+
+              release-build:
+                if: github.event_name {is} 'pull_request'
+                runs-on: ubuntu-24.04
+                timeout-minutes: 20
+                container:
+                  image: php:8.4@sha256:0000000000000000000000000000000000000000000000000000000000000000
+                steps:
+                  - uses: actions/checkout@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa # v7.0.1
+                    with:
+                      fetch-depth: 0
+                  - run: bash scripts/release-build.sh
 
               scheduled:
                 if: github.event_name {is} 'schedule'
